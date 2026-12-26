@@ -311,6 +311,10 @@ func _crash(cause: String) -> void:
 func _build_area() -> void:
 	_area = Area3D.new()
 	add_child(_area)
+	# entities' sensors check THIS node — groups are not inherited by
+	# children, so the area must join the group itself (this was the
+	# "fuel drums never pick up" bug)
+	_area.add_to_group("player")
 	_area.collision_layer = Tune.L_PLAYER
 	_area.collision_mask = Tune.L_OBSTACLE | Tune.L_ENEMY | Tune.L_PICKUP
 	var cs := CollisionShape3D.new()

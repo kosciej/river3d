@@ -65,7 +65,10 @@ func _step(delta: float) -> void:
 func _on_area_entered(other: Area3D) -> void:
 	if dead:
 		return
-	if other != null and other.is_in_group("player"):
+	if other == null:
+		return
+	# belt and braces: group membership OR the player collision layer
+	if other.is_in_group("player") or (other.collision_layer & Tune.L_PLAYER) != 0:
 		collect()
 
 
