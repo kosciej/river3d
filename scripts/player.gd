@@ -70,6 +70,7 @@ func place_at_start(z: float) -> void:
 	_vx = 0.0
 	_vy = 0.0
 	_invuln = 1.5
+	_blink_t = 0.0
 	_trauma = 0.0
 	_clear_bullets()
 	if model != null:
@@ -93,6 +94,7 @@ func respawn() -> void:
 	_vx = 0.0
 	_vy = 0.0
 	_invuln = Tune.RESPAWN_INVULN
+	_blink_t = 0.0
 	_trauma = 0.0
 	_clear_bullets()
 	if model != null:
@@ -137,6 +139,9 @@ func step(delta: float, forced := {}) -> void:
 		_blink_t += delta
 		if model != null:
 			model.visible = (int(_blink_t / 0.09) % 2) == 0
+	elif model != null and not model.visible:
+		# invulnerability ended mid-blink-off: always restore visibility once
+		model.visible = true
 
 	if alive:
 		_step_alive(delta, strafe, thr_in, fire)
