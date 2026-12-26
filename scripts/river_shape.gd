@@ -2,30 +2,55 @@ class_name RiverShape
 extends RefCounted
 
 # ---------------------------------------------------------------------------
-# The river is a pure deterministic function of world Z (plus a per-run phase
-# offset). Terrain generation, collision, spawning and AI all sample these
-# same functions, so everything always agrees — no seams, no desyncs.
+# The river geometry now comes from the ORIGINAL 1982 algorithm (River1982):
+# the $A814 LFSR walks 16-block sections; each block's pattern id sets the
+# channel half-width, island flags raise a central mound, and the last block
+# of every section is a bridge. Same seed -> same river every run, exactly
+# like the cartridge. Terrain generation, collision, spawning and AI all
+# sample these same pure functions, so everything always agrees.
 # Forward direction is -Z; larger Z means "behind" the player.
 # ---------------------------------------------------------------------------
 
-static var run_offset := 0.0  # set once per run for variety; 0 on boot
+static var run_offset := 0.0  # kept for decoration seeds only; the channel is fixed
 
 
-static func _zz(z: float) -> float:
-	return z + run_offset
+## The Atari playfield was mirrored, so the original river never wandered:
+## it is centred on x = 0. Width and islands carry the shape.
+static func center_x(_z: float) -> float:
+	return 0.0
 
 
-static func center_x(z: float) -> float:
-	var t := _zz(z)
-	return 34.0 * sin(t * 0.0042) \
-		+ 20.0 * sin(t * 0.0011 + 1.7) \
-		+ 9.0 * sin(t * 0.0105 + 0.6)
-
-
+## Channel half-width: per-block width from the 1982 generator, held constant
+## through the block and ramped into the next one across its last stretch
+## (the ROM's bank patterns ramp within a block too).
 static func half_width(z: float) -> float:
-	var t := _zz(z)
-	var w := 26.0 + 9.0 * sin(t * 0.0031 + 2.1) + 5.0 * sin(t * 0.0087 + 0.4)
-	return clampf(w, 11.0, 45.0)
+	var f := -z / River1982.BLOCK_M
+	var i := maxi(0, int(floor(f)))
+	var t := f - float(i)
+	var w0 := River1982.half_width_for(int(River1982.block(i).pattern))
+	var w1 := River1982.half_width_for(int(River1982.block(i + 1).pattern))
+	return lerpf(w0, w1, smoothstep(0.7, 1.0, t))
+
+
+## Half-width of the island mound at z (0 where there is no island).
+## Consecutive island blocks form one continuous mound, tapered only at the
+## true ends of the island run.
+static func island_hw(z: float) -> float:
+	var f := -z / River1982.BLOCK_M
+	var i := maxi(0, int(floor(f)))
+	if not bool(River1982.block(i).island):
+		return 0.0
+	var a := i
+	while a > 0 and bool(River1982.block(a - 1).island):
+		a -= 1
+	var b := i
+	while bool(River1982.block(b + 1).island):
+		b += 1
+	var taper := smoothstep(0.0, 0.25, f - float(a)) * smoothstep(0.0, 0.25, float(b) + 1.0 - f)
+	# the mound is sized by the room available: narrow channels stay island-free
+	# so both side passages remain flyable
+	var ih := clampf((half_width(z) - 13.0) * 0.55, 0.0, 4.5) * taper
+	return ih if ih > 0.8 else 0.0
 
 
 ## Height of the solid ground/waterbed at (x, z). Water level is y = 0.
@@ -34,6 +59,11 @@ static func terrain_height(x: float, z: float) -> float:
 	var d := absf(x - center_x(z))
 	var hw := half_width(z)
 	if d < hw:
+		var ih := island_hw(z)
+		if ih > 0.0 and d < ih:
+			# island mound: rises out of the river, fatal to touch
+			var t := clampf(1.0 - d / ih, 0.0, 1.0)
+			return -1.2 + 4.4 * smoothstep(0.0, 0.4, t)
 		# river bed, gently rippled, always below the waterline
 		return -2.6 + 0.35 * sin(x * 0.7 + z * 0.35)
 	var t := d - hw  # distance past the bank edge

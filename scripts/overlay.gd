@@ -56,7 +56,7 @@ func show_menu(best: int) -> void:
 	_subtitle.text = "an unofficial fan remake of the Atari classic"
 	_prompt.text = "PRESS ENTER OR CLICK TO START"
 	_best_line.text = "BEST SCORE  %d" % best
-	_help.text = "A/D or ←→ steer      W/S throttle      SPACE shoot\nM mute      P/Esc pause\n\nFly low, shoot bridges & fuel depots, grab fuel drums,\ndon't touch the banks. How far can you get?"
+	_help.text = "A/D or ←→ steer      W/S throttle      SPACE shoot\nM mute      P/Esc pause\n\nFly low, shoot bridges, grab fuel drums,\nsteer around the islands. Same river as 1982 — every run.\nHow far can you get?"
 	_start_pulse()
 
 

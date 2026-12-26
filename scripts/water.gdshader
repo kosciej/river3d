@@ -4,10 +4,16 @@ shader_type spatial;
 // the banks and a slow sun glint. All animation is fragment-side so a single
 // huge quad is enough.
 //
-// The bank functions below MIRROR RiverShape.center_x()/half_width() —
-// keep them in sync when editing either side.
+// The 1982 river's channel shape lives on the CPU (River1982/RiverShape),
+// so the bank geometry is fed in as a 1-D lookup texture: one half-width
+// sample per 10 m across the streamed window, refreshed every frame by
+// RiverWorld. The river is mirrored-playfield centred: centre_x == 0.
 
-uniform float u_off : hint_range(0.0, 100000.0) = 0.0;
+uniform sampler2D u_hw;      // R8: half_width / 64.0, one texel per slice
+uniform float u_zmin = 0.0;  // world Z of texel 0
+uniform float u_zspan = 2560.0;
+uniform float u_hw_max = 64.0;
+
 uniform vec4 deep_color : source_color = vec4(0.04, 0.19, 0.26, 1.0);
 uniform vec4 mid_color : source_color = vec4(0.07, 0.34, 0.40, 1.0);
 uniform vec4 foam_color : source_color = vec4(0.78, 0.90, 0.92, 1.0);
@@ -15,14 +21,12 @@ uniform vec4 foam_color : source_color = vec4(0.78, 0.90, 0.92, 1.0);
 varying vec3 v_world;
 
 float river_center(float z) {
-	float t = z + u_off;
-	return 34.0 * sin(t * 0.0042) + 20.0 * sin(t * 0.0011 + 1.7) + 9.0 * sin(t * 0.0105 + 0.6);
+	return 0.0; // the Atari playfield was mirrored — the river never wanders
 }
 
 float river_half_width(float z) {
-	float t = z + u_off;
-	float w = 26.0 + 9.0 * sin(t * 0.0031 + 2.1) + 5.0 * sin(t * 0.0087 + 0.4);
-	return clamp(w, 11.0, 45.0);
+	float u = clamp((z - u_zmin) / u_zspan, 0.0, 1.0);
+	return texture(u_hw, vec2(u, 0.5)).r * u_hw_max;
 }
 
 void vertex() {

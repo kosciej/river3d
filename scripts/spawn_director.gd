@@ -2,21 +2,28 @@ class_name SpawnDirector
 extends Node3D
 
 # ---------------------------------------------------------------------------
-# Decides what appears in the river and when. Pure function of distance
-# travelled + zone tier, with rules that keep the run fair:
-#   * full-channel blockers (bridges, barges) stay MIN_BLOCKER_GAP apart
-#   * fuel pickups appear more often when the tank runs low
+# Spawns exactly what the 1982 cartridge would have put in each block: one
+# object per 32 m block (ship / helicopter / plane / fuel tank / house)
+# drawn from the $A814 LFSR, and a bridge closing every 16-block section.
+# No weighted randomness here — the river's contents are the ROM's.
+#
+# Port notes:
+#   * "house" blocks spawn nothing (bank scenery in the original)
+#   * "plane" enemies fly as helicopters (this port has no fixed-wing enemy)
+#   * a short grace stretch keeps a fresh run / respawn fair
 #   * everything behind the player is swept away
 # ---------------------------------------------------------------------------
+
+const GRACE_M := 240.0   # clean-air corridor at run start / respawn
+
 
 var container: Node3D
 var player_ref: Node3D = null
 var game: Node = null
 
 var _rng := RandomNumberGenerator.new()
-var _next_z := 0.0
-var _last_blocker_z := 1e12
-var _run_seed := 0
+var _next_block := 0
+var run_seed := 0
 
 
 func reset(player_z: float, seed_value: int) -> void:
@@ -25,20 +32,19 @@ func reset(player_z: float, seed_value: int) -> void:
 		if e != null:
 			e.dead = true
 		c.queue_free()
-	_run_seed = seed_value
-	_rng.seed = seed_value
-	_last_blocker_z = 1e12
-	# grace stretch: nothing spawns closer than this, so a fresh run (or
-	# respawn) always gets a few seconds of clean air
-	_next_z = player_z - 430.0
+	River1982.reset()          # rewind to $A814 — the same river every run
+	run_seed = seed_value
+	_rng.seed = seed_value     # only decorates entity patrol phases now
+	# first block whose centre lies at least GRACE_M ahead of the player
+	_next_block = int(ceil((GRACE_M - player_z - River1982.BLOCK_M * 0.5) / River1982.BLOCK_M))
 
 
 func schedule_until(target_z: float) -> void:
 	var guard := 0
-	while _next_z > target_z and guard < 64:
+	while guard < 96 and River1982.block_center_z(_next_block) >= target_z:
+		_place_block(_next_block)
+		_next_block += 1
 		guard += 1
-		_place_one()
-		_next_z -= _gap()
 
 
 func sweep_behind(player_z: float) -> void:
@@ -81,62 +87,37 @@ func nearest_blocker_ahead(player_z: float, max_dist: float) -> EntityBase:
 	return best
 
 
-func _zone_tier() -> float:
-	if game != null and "zone" in game:
-		return clampf(float(game.zone - 1) / 8.0, 0.0, 1.0)
-	return 0.0
-
-
-func _gap() -> float:
-	var tier := _zone_tier()
-	var lo := lerpf(120.0, 58.0, tier)
-	var hi := lerpf(260.0, 115.0, tier)
-	return _rng.randf_range(lo, hi)
-
-
-func _place_one() -> void:
-	var tier := _zone_tier()
-	var w := {
-		"boat": 5.0,
-		"heli": 2.2 + 1.8 * tier,
-		"barge": 0.5 + 1.0 * tier,
-		"bridge": 2.2,
-		"depot": 2.4,
-		"fuel": 3.0 + (_fuel_low_bonus()),
-	}
-	var kind := _weighted_pick(w)
-	var z := _next_z
-
-	# blockers must not stack up
-	if kind == "bridge" or kind == "barge":
-		if absf(z - _last_blocker_z) < Tune.MIN_BLOCKER_GAP:
-			kind = "depot" if _rng.randf() < 0.5 else "boat"
-
+func _place_block(idx: int) -> void:
+	var b: Dictionary = River1982.block(idx)
+	var z := River1982.block_center_z(idx)
+	var kind := ""
+	if bool(b.bridge):
+		kind = "bridge"
+	else:
+		match String(b.obj):
+			"ship":
+				kind = "boat"
+			"heli", "plane":
+				kind = "heli"
+			"fuel":
+				kind = "fuel"
+			_:
+				pass               # house = bank scenery, not spawned
+	if kind == "":
+		return
 	var e := EntityFactory.build(kind)
 	e.setup(player_ref, _rng, z)
+	if kind != "bridge":
+		# lateral placement straight from the ROM draw (obj_frac -1..1),
+		# pushed clear of islands exactly like the original's placement rules
+		var hw := RiverShape.half_width(z)
+		var ih := RiverShape.island_hw(z)
+		var x := float(b.obj_frac) * (hw - 5.0)
+		if ih > 0.0 and absf(x) < ih + 3.5:
+			x = (ih + 3.5) * (1.0 if x >= 0.0 else -1.0)
+		e.spawn_x = clampf(x, -(hw - 4.0), hw - 4.0)
 	container.add_child(e)
 	e.died.connect(_on_entity_died)
-	if kind == "bridge" or kind == "barge":
-		_last_blocker_z = z
-
-
-func _fuel_low_bonus() -> float:
-	if player_ref != null and "fuel" in player_ref:
-		if float(player_ref.fuel) < Tune.FUEL_MAX * 0.35:
-			return 3.0
-	return 0.0
-
-
-func _weighted_pick(w: Dictionary) -> String:
-	var total := 0.0
-	for k in w:
-		total += float(w[k])
-	var roll := _rng.randf() * total
-	for k in w:
-		roll -= float(w[k])
-		if roll <= 0.0:
-			return String(k)
-	return "boat"
 
 
 func _on_entity_died(e: EntityBase) -> void:

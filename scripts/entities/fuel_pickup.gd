@@ -15,7 +15,17 @@ func _configure() -> void:
 	_phase = rng.randf_range(0.0, TAU)
 	var hw := RiverShape.half_width(spawn_z)
 	var cx := RiverShape.center_x(spawn_z)
-	global_position = Vector3(cx + rng.randf_range(-(hw - 6.0), hw - 6.0), 0.6, spawn_z)
+	var x: float
+	if is_finite(spawn_x):
+		x = spawn_x
+	else:
+		x = cx + rng.randf_range(-(hw - 6.0), hw - 6.0)
+	# keep the drum in open water, clear of any island mound
+	var ih := RiverShape.island_hw(spawn_z)
+	if ih > 0.0 and absf(x - cx) < ih + 3.5:
+		x = cx + (ih + 3.5) * (1.0 if x >= cx else -1.0)
+	x = clampf(x, cx - hw + 4.0, cx + hw - 4.0)
+	global_position = Vector3(x, 0.6, spawn_z)
 
 
 func _build_visual() -> void:

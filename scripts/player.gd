@@ -61,7 +61,7 @@ func _ready() -> void:
 
 
 func place_at_start(z: float) -> void:
-	global_position = Vector3(RiverShape.center_x(z), Tune.ALTITUDE, z)
+	global_position = Vector3(_safe_spawn_x(z), Tune.ALTITUDE, z)
 	fuel = Tune.FUEL_MAX
 	alive = true
 	engine_on = true
@@ -84,9 +84,21 @@ func begin_demo() -> void:
 	_invuln = 0.0
 
 
+## Spawn X clear of any island mound: the 1982 river can put an island right
+## under the respawn point, and terrain collisions ignore invulnerability.
+func _safe_spawn_x(z: float) -> float:
+	var cx := RiverShape.center_x(z)
+	var ih := RiverShape.island_hw(z)
+	if ih <= 0.0:
+		return cx
+	var side := 1.0 if global_position.x >= cx else -1.0
+	var hw := RiverShape.half_width(z)
+	return cx + side * minf(ih + 5.0, hw - 4.0)
+
+
 func respawn() -> void:
 	var z := global_position.z
-	global_position = Vector3(RiverShape.center_x(z), Tune.ALTITUDE, z)
+	global_position = Vector3(_safe_spawn_x(z), Tune.ALTITUDE, z)
 	fuel = Tune.FUEL_MAX
 	alive = true
 	engine_on = true
@@ -193,11 +205,14 @@ func _step_alive(delta: float, strafe: float, thr_in: float, fire: bool) -> void
 			engine_on = false
 			Synth.sfx("click")
 
-	# terrain collision: touching anything above the waterline is fatal
-	var h := RiverShape.terrain_height(global_position.x, global_position.z)
-	if h > 0.55:
-		_crash("terrain")
-		return
+	# terrain collision: touching anything above the waterline is fatal —
+	# except during respawn mercy blink (same rule as enemy area collisions),
+	# so a respawn beside an island never becomes an instant re-death loop
+	if _invuln <= 0.0:
+		var h := RiverShape.terrain_height(global_position.x, global_position.z)
+		if h > 0.55:
+			_crash("terrain")
+			return
 
 	if fire and _fire_cd <= 0.0 and _bullets.size() < 6:
 		_fire()

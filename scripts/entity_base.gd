@@ -16,6 +16,7 @@ var dead := false
 var radius := 3.0
 var fx_scale := 1.0
 var spawn_z := 0.0           # world Z where the spawner wants this entity
+var spawn_x := NAN           # world X from the 1982 block draw (NAN = self-place)
 
 var player: Node3D = null
 var rng: RandomNumberGenerator = null

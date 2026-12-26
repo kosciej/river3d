@@ -25,7 +25,9 @@ const BANK_MARGIN := 2.0        # visual margin kept between hull and shore when
 
 # Fuel
 const FUEL_MAX := 100.0
-const FUEL_BURN_PER_M := 0.026  # roughly one tank per ~3800 m at cruise
+const FUEL_BURN_PER_M := 0.075  # retuned for the 1982 drum density (~1 per 4-16
+                               # blocks): catching most drums sustains you, missing
+                               # them dooms the run — the original's fuel tension
 const FUEL_THROTTLE_SCALE := 0.55  # extra burn factor at full throttle
 const FUEL_PICKUP_AMOUNT := 35.0
 

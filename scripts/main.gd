@@ -27,6 +27,8 @@ var _go_best := 0
 var _go_record := false
 var _auto_pulse_t := 1.0
 var _wall_t := 0.0
+var _isl_side := 0        # latched island-channel side: -1 / 0 / +1
+var _isl_hold_t := 0.0    # keeps the latch briefly after the last mound probe
 
 
 func _ready() -> void:
@@ -145,7 +147,9 @@ func _on_player_died(cause: String) -> void:
 	var has_lives: bool = game.register_player_death()
 	if has_lives:
 		hud.show_banner("PLANE DOWN", _cause_msg(cause), 2.2)
-		director.clear_range(player.global_position.z - 220.0, player.global_position.z + 80.0)
+		# the cartridge restarted the section on death; we restart the block
+		# schedule with a fresh grace corridor around the respawn point
+		director.reset(player.global_position.z, director.run_seed)
 		player.respawn()
 
 
@@ -187,9 +191,11 @@ func start_run() -> void:
 	_start_z = 0.0
 	_traveled = 0.0
 	_sim_time = 0.0
+	_isl_side = 0
+	_isl_hold_t = 0.0
 	entity_root.process_mode = Node.PROCESS_MODE_INHERIT
 	overlay.hide_all()
-	hud.show_banner("GOOD LUCK", "Shoot bridges & fuel depots — grab the fuel drums", 2.8)
+	hud.show_banner("GOOD LUCK", "Shoot bridges — grab the fuel drums — steer around the islands", 2.8)
 	Synth.sfx("click")
 
 
@@ -252,7 +258,7 @@ func _compute_auto(delta: float) -> Dictionary:
 		if e.kind == "fuel":
 			# detour for fuel drums when the tank is getting low
 			var fzd := z - e.global_position.z
-			if fzd > 5.0 and fzd < 170.0 and float(player.fuel) < Tune.FUEL_MAX * 0.75:
+			if fzd > 5.0 and fzd < 240.0 and float(player.fuel) < Tune.FUEL_MAX * 0.85:
 				target_x = lerpf(target_x, e.global_position.x, 0.85)
 			continue
 		if e.kind != "boat" and e.kind != "depot" and e.kind != "heli":
@@ -280,11 +286,35 @@ func _compute_auto(delta: float) -> Dictionary:
 			if d < 140.0:
 				fire = true
 
-	# 3) hard safety net: never steer outside the local channel
-	var sz := z - 30.0
-	var scx := RiverShape.center_x(sz)
-	var shw := RiverShape.half_width(sz) - 3.5
-	target_x = clampf(target_x, scx - shw, scx + shw)
+	# 3) islands & banks: whenever ANY probe sees a mound — from just behind
+	#    the nose to ~125 m ahead — commit to ONE side channel and hold it
+	#    (latched) until the river is clear again; never cut across a mound,
+	#    whatever the guns want to aim at. Probe gaps stay under one island
+	#    block (32 m), so a mound can never slip between two samples.
+	var scx := RiverShape.center_x(z)
+	var deep_sih := 0.0
+	var tight_shw := 1e9
+	for probe in [0.0, 16.0, 32.0, 48.0, 64.0, 80.0, 96.0, 112.0, 128.0]:
+		scx = RiverShape.center_x(z - probe)
+		var sih := RiverShape.island_hw(z - probe)
+		var shw := RiverShape.half_width(z - probe) - 3.5
+		if sih > deep_sih:
+			deep_sih = sih
+		if shw < tight_shw:
+			tight_shw = shw
+	if deep_sih > 0.0:
+		_isl_hold_t = 0.4
+		if _isl_side == 0 or absf(x - scx) < deep_sih + 5.0:
+			_isl_side = 1.0 if x >= scx else -1.0
+	else:
+		_isl_hold_t -= delta
+		if _isl_hold_t <= 0.0:
+			_isl_side = 0
+	if _isl_side != 0:
+		var chan_w := maxf(tight_shw, deep_sih + 3.0)
+		target_x = scx + _isl_side * clampf(deep_sih + (chan_w - deep_sih) * 0.5, deep_sih + 3.0, chan_w)
+	else:
+		target_x = clampf(target_x, scx - tight_shw, scx + tight_shw)
 
 	var strafe := clampf((target_x - x) * 0.22, -1.0, 1.0)
 	return {"active": true, "strafe": strafe, "thr": -0.1, "fire": fire}

@@ -11,7 +11,9 @@ func _configure() -> void:
 	fx_scale = 0.9
 	_phase = rng.randf_range(0.0, TAU)
 	_amp = rng.randf_range(7.0, 12.0)
-	global_position = Vector3(RiverShape.center_x(spawn_z), 0.65, spawn_z)
+	var x := spawn_x if is_finite(spawn_x) else RiverShape.center_x(spawn_z)
+	_base_x = clampf(x, -(RiverShape.half_width(spawn_z) - 5.0), RiverShape.half_width(spawn_z) - 5.0)
+	global_position = Vector3(_base_x, 0.65, spawn_z)
 
 
 func _build_visual() -> void:
@@ -39,10 +41,17 @@ func _step(delta: float) -> void:
 	var cx := RiverShape.center_x(z)
 	var hw := RiverShape.half_width(z)
 	var amp := minf(_amp, hw - 4.5)
-	global_position.x = cx + amp * sin(_t * 0.7 + _phase)
+	var base_x := _base_x if is_finite(_base_x) else cx
+	var x := clampf(base_x + amp * sin(_t * 0.7 + _phase), cx - hw + 3.0, cx + hw - 3.0)
+	# islands: keep the patrol on one side instead of sweeping through the mound
+	var ih := RiverShape.island_hw(z)
+	if ih > 0.0 and absf(x) < ih + 3.0:
+		x = (ih + 3.0) * (1.0 if x >= 0.0 else -1.0)
+	global_position.x = x
 	global_position.y = 0.65 + 0.12 * sin(_t * 2.1 + _phase)
 	rotation.z = -0.06 * cos(_t * 0.7 + _phase)
 
 
 var _phase := 0.0
 var _amp := 10.0
+var _base_x := NAN
