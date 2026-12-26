@@ -1,0 +1,63 @@
+name: Deploy web build to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Godot 4.8 + Web export templates
+        run: |
+          set -euo pipefail
+          VER=4.8-stable
+          curl -sL -o godot-editor.zip "https://github.com/godotengine/godot/releases/download/${VER}/Godot_v${VER}_linux.x86_64.zip"
+          unzip -q godot-editor.zip -d godot-bin
+          rm godot-editor.zip
+          mv godot-bin/Godot_v*_linux.x86_64 godot-bin/godot
+          chmod +x godot-bin/godot
+          # templates live in the Linux user-data dir on CI runners
+          TDIR="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$TDIR" _stage
+          curl -sL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${VER}/Godot_v${VER}_export_templates.tpz"
+          unzip -q templates.tpz "templates/web_nothreads_*" "templates/version.txt" -d _stage
+          mv _stage/templates/* "$TDIR/"
+          rm -rf templates.tpz _stage
+
+      - name: Import project (resource cache)
+        run: ./godot-bin/godot --headless --path . --import
+
+      - name: Export Web build
+        run: ./godot-bin/godot --headless --path . --export-release "Web" build/web
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: export
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

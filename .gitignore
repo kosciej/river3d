@@ -1,0 +1,12 @@
+# Godot editor/import cache
+.godot/
+
+# Portable engine binaries & template archives downloaded for local testing
+tools/Godot*
+tools/*.tpz
+tools/_tpl_stage/
+
+# Build outputs (CI regenerates the web build)
+build/
+export/
+*.zip

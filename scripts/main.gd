@@ -1,0 +1,354 @@
+extends Node3D
+
+# ---------------------------------------------------------------------------
+# Main: builds the whole game graph in code, owns the state machine loop,
+# routes raw input, and provides the autopilot used for the attract-mode
+# backdrop and the headless --smoke test.
+# ---------------------------------------------------------------------------
+
+const SmokeMaxSeconds := 100.0
+
+var game: Node
+
+var world: RiverWorld
+var entity_root: Node3D
+var director: SpawnDirector
+var player: PlayerCraft
+var hud: HUD
+var overlay: OverlayUI
+
+var smoke := false
+var _start_z := 0.0
+var _traveled := 0.0
+var _sim_time := 0.0
+var _stat_t := 0.0
+var _go_score := 0
+var _go_best := 0
+var _go_record := false
+var _auto_pulse_t := 1.0
+var _wall_t := 0.0
+
+
+func _ready() -> void:
+	game = get_node("/root/Game")
+	smoke = "--smoke" in OS.get_cmdline_user_args()
+	_setup_inputs()
+	_build_environment()
+
+	world = RiverWorld.new()
+	world.name = "World"
+	add_child(world)
+
+	entity_root = Node3D.new()
+	entity_root.name = "Entities"
+	add_child(entity_root)
+
+	director = SpawnDirector.new()
+	director.name = "Director"
+	director.container = entity_root
+	director.game = game
+	add_child(director)
+
+	player = PlayerCraft.new()
+	player.name = "Player"
+	add_child(player)
+	player.setup(game, entity_root)
+	player.player_died.connect(_on_player_died)
+
+	hud = HUD.new()
+	add_child(hud)
+
+	overlay = OverlayUI.new()
+	add_child(overlay)
+
+	game.popup_requested.connect(hud.popup)
+	game.banner_requested.connect(_on_banner)
+	game.game_over.connect(_on_game_over)
+
+	world.rebuild_around(Vector3(0.0, Tune.ALTITUDE, 0.0))
+	director.player_ref = player
+	director.reset(0.0, 1234)
+
+	player.begin_demo()
+	overlay.show_menu(int(game.best))
+
+	if smoke:
+		PlayerCraft.smoke_debug = true
+		print_rich("[b][SMOKE] test run starting[/b]")
+		start_run()
+
+
+func _process(delta: float) -> void:
+	_wall_t += delta
+	var st := int(game.state)
+	if st != Game.State.PAUSED:
+		Fx.tick(delta)
+
+	match st:
+		Game.State.PLAYING:
+			_step_playing(delta)
+		Game.State.MENU:
+			_step_demo(delta)
+		Game.State.GAME_OVER:
+			if smoke:
+				print_rich("[SMOKE] run ended in GAME OVER at t=%.1fs — score=%d (game-over flow exercised)" % [_sim_time, int(game.score)])
+				get_tree().quit(0)
+
+	# engine audio follows flight state whenever we are simulated
+	var engine_on: bool = (st == Game.State.PLAYING or st == Game.State.MENU) \
+			and player.alive and player.engine_on
+	Synth.engine_update(engine_on, player.throttle_norm(), player.speed_norm())
+
+	hud.update(delta, player, game)
+
+
+func _step_playing(delta: float) -> void:
+	_sim_time += delta
+	var forced := {}
+	if smoke:
+		forced = _compute_auto(delta)
+	player.step(delta, forced)
+
+	_traveled = maxf(_traveled, _start_z - player.global_position.z)
+	game.note_progress(_traveled)
+	world.update(player.global_position)
+	director.schedule_until(player.global_position.z - Tune.AHEAD_SPAWN)
+	director.sweep_behind(player.global_position.z)
+	game.tick(delta)
+
+	if smoke:
+		_stat_t += delta
+		if _stat_t >= 5.0:
+			_stat_t = 0.0
+			print_rich("[SMOKE] t=%5.1fs  flown=%6.0fm  score=%5d  lives=%d  fuel=%3.0f%%  zone=%d  entities=%d" % [
+				_sim_time, _traveled, int(game.score), int(game.lives),
+				float(player.fuel), int(game.zone), entity_root.get_child_count()])
+		if _sim_time >= SmokeMaxSeconds or _wall_t > 300.0:
+			print_rich("[SMOKE] completed %.0fs of simulation (wall %.0fs) — OK" % [_sim_time, _wall_t])
+			get_tree().quit(0)
+
+
+func _step_demo(delta: float) -> void:
+	_sim_time += delta
+	var forced := _compute_auto(delta)
+	forced["strafe"] = clampf(forced["strafe"] + sin(_sim_time * 0.37) * 0.12, -1.0, 1.0)
+	player.step(delta, forced)
+	world.update(player.global_position)
+	director.schedule_until(player.global_position.z - Tune.AHEAD_SPAWN)
+	director.sweep_behind(player.global_position.z)
+
+
+func _on_player_died(cause: String) -> void:
+	if int(game.state) == Game.State.MENU:
+		player.respawn()
+		return
+	var has_lives: bool = game.register_player_death()
+	if has_lives:
+		hud.show_banner("PLANE DOWN", _cause_msg(cause), 2.2)
+		director.clear_range(player.global_position.z - 220.0, player.global_position.z + 80.0)
+		player.respawn()
+
+
+func _cause_msg(cause: String) -> String:
+	match cause:
+		"terrain":
+			return "You clipped the riverbank."
+		"enemy":
+			return "Shot down by a hostile."
+		"obstacle":
+			return "You smashed into an obstacle."
+		"fuel":
+			return "Out of fuel — she went in drinkin'."
+	return "Plane lost."
+
+
+func _on_game_over(score: int, best: int, record: bool) -> void:
+	_go_score = score
+	_go_best = best
+	_go_record = record
+	var t := get_tree().create_timer(1.1)
+	t.timeout.connect(func() -> void:
+		overlay.show_game_over(_go_score, _go_best, _go_record))
+
+
+func _on_banner(title: String, sub: String, dur: float) -> void:
+	hud.show_banner(title, sub, dur)
+
+
+func start_run() -> void:
+	game.reset_run()
+	Fx.clear_all()
+	RiverShape.run_offset = randf() * 6000.0
+	world.set_run_offset(RiverShape.run_offset)
+	world.rebuild_around(Vector3(0.0, Tune.ALTITUDE, 0.0))
+	player.place_at_start(0.0)
+	director.player_ref = player
+	director.reset(0.0, randi())
+	_start_z = 0.0
+	_traveled = 0.0
+	_sim_time = 0.0
+	entity_root.process_mode = Node.PROCESS_MODE_INHERIT
+	overlay.hide_all()
+	hud.show_banner("GOOD LUCK", "Shoot bridges & fuel depots — grab the fuel drums", 2.8)
+	Synth.sfx("click")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	Synth.unlock_audio()
+	var st := int(game.state)
+	if event is InputEventKey and not event.echo and event.pressed:
+		match event.keycode:
+			KEY_ENTER, KEY_KP_ENTER:
+				if st == Game.State.MENU or st == Game.State.GAME_OVER:
+					start_run()
+			KEY_ESCAPE, KEY_P:
+				if st == Game.State.PLAYING or st == Game.State.PAUSED:
+					game.toggle_pause()
+					_sync_pause()
+			KEY_M:
+				game.toggle_mute()
+				Synth.sfx("click")
+			KEY_R:
+				if st == Game.State.GAME_OVER:
+					start_run()
+	elif event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT:
+		if st == Game.State.MENU or st == Game.State.GAME_OVER:
+			start_run()
+
+
+func _sync_pause() -> void:
+	if int(game.state) == Game.State.PAUSED:
+		overlay.show_paused()
+		entity_root.process_mode = Node.PROCESS_MODE_DISABLED
+	else:
+		overlay.hide_all()
+		entity_root.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+# ============================================================================
+# Autopilot — steers like a decent human: aims mid-channel, pre-fire at
+# bridges, thread the barge corridor, swerve around boats/helis.
+# ============================================================================
+
+func _compute_auto(delta: float) -> Dictionary:
+	var z := player.global_position.z
+	var x := player.global_position.x
+	var target_x := RiverShape.center_x(z - 80.0)
+	var fire := false
+
+	# baseline: keep the guns warm
+	_auto_pulse_t -= delta
+	if _auto_pulse_t <= 0.0:
+		_auto_pulse_t = randf_range(0.9, 1.6)
+		fire = true
+
+	# 1) aim at the closest boat/depot ahead — line up, then fire, like a human
+	var aim_z := -1e18
+	for c in entity_root.get_children():
+		var e := c as EntityBase
+		if e == null or e.dead:
+			continue
+		if e.kind == "fuel":
+			# detour for fuel drums when the tank is getting low
+			var fzd := z - e.global_position.z
+			if fzd > 5.0 and fzd < 170.0 and float(player.fuel) < Tune.FUEL_MAX * 0.75:
+				target_x = lerpf(target_x, e.global_position.x, 0.85)
+			continue
+		if e.kind != "boat" and e.kind != "depot" and e.kind != "heli":
+			continue
+		var ez := z - e.global_position.z
+		if ez > 8.0 and ez < 330.0 and e.global_position.z > aim_z:
+			aim_z = e.global_position.z
+			var ecz := RiverShape.center_x(e.global_position.z)
+			var ehw := RiverShape.half_width(e.global_position.z)
+			# depots sit just past the banks; movers stay on the water/air lane
+			var lim := 4.5 if e.kind == "depot" else ehw - 4.0
+			target_x = clampf(e.global_position.x, ecz - ehw - lim, ecz + ehw + lim)
+			if absf(target_x - x) < 4.0 or absf(e.global_position.x - x) < 8.0:
+				fire = true
+
+	# 2) blockers override everything: shoot bridges, thread the barge corridor
+	var bl := director.nearest_blocker_ahead(z, 280.0)
+	if bl != null and not bl.dead:
+		var d := z - bl.global_position.z
+		if bl.kind == "bridge":
+			if d < 360.0:
+				fire = true
+		else:
+			target_x = bl.passage_x()
+			if d < 140.0:
+				fire = true
+
+	# 3) hard safety net: never steer outside the local channel
+	var sz := z - 30.0
+	var scx := RiverShape.center_x(sz)
+	var shw := RiverShape.half_width(sz) - 3.5
+	target_x = clampf(target_x, scx - shw, scx + shw)
+
+	var strafe := clampf((target_x - x) * 0.22, -1.0, 1.0)
+	return {"active": true, "strafe": strafe, "thr": -0.1, "fire": fire}
+
+
+# ============================================================================
+# Boot helpers
+# ============================================================================
+
+func _setup_inputs() -> void:
+	_register("move_left", [KEY_A, KEY_LEFT])
+	_register("move_right", [KEY_D, KEY_RIGHT])
+	_register("throttle_up", [KEY_W, KEY_UP])
+	_register("throttle_down", [KEY_S, KEY_DOWN])
+	if not InputMap.has_action("fire"):
+		InputMap.add_action("fire", 0.5)
+		var ev := InputEventKey.new()
+		ev.physical_keycode = KEY_SPACE
+		InputMap.action_add_event("fire", ev)
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		InputMap.action_add_event("fire", mb)
+
+
+func _register(action: String, keys: Array) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action, 0.5)
+	for k in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = int(k)
+		InputMap.action_add_event(action, ev)
+
+
+func _build_environment() -> void:
+	var env := Environment.new()
+	_put(env, "background_mode", Environment.BG_SKY)
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	_put(sm, "sky_top_color", Color("2f6fbd"))
+	_put(sm, "sky_horizon_color", Color("bcd8e6"))
+	_put(sm, "ground_bottom_color", Color("3a5a40"))
+	_put(sm, "ground_horizon_color", Color("8fb0a0"))
+	sky.sky_material = sm
+	env.sky = sky
+	_put(env, "fog_enabled", true)
+	_put(env, "fog_density", 0.0015)
+	_put(env, "fog_light_color", Color("bcd8e6"))
+	_put(env, "ambient_light_color", Color("bcd2ee"))
+	_put(env, "ambient_light_energy", 0.5)
+	_put(env, "tonemap_mode", Environment.TONE_MAPPER_FILMIC)
+
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-54.0, 30.0, -10.0)
+	sun.light_color = Color("fff1d6")
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	add_child(sun)
+
+
+func _put(obj: Object, prop: String, value: Variant) -> void:
+	if prop in obj:
+		obj.set(prop, value)
