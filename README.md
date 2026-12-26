@@ -35,7 +35,12 @@ node tools/serve_web.mjs 8080           # serve the build
 ```
 
 Deploying `build/web/` to itch.io / GitHub Pages / any static host works as
-is. Notes:
+is. The repo's GitHub Actions workflow (`.github/workflows/deploy.yml`)
+exports and publishes this build automatically on every push to `main`:
+
+**Live: https://kosciej.github.io/river3d/**
+
+Notes:
 
 - Browsers require a user gesture before audio starts — click/press a key on
   the title screen and sound kicks in (Godot handles this automatically).
