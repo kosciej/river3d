@@ -115,10 +115,13 @@ verify the period and structure.
 the mirrored playfield means the channel stays centred on x = 0 with width
 carrying the shape; pattern ids map to half-widths (island-family ids get wide
 channels so both side passages stay flyable); houses are bank scenery and not
-spawned; planes fly as helicopters (the port has no fixed-wing enemy); the
-pixel-exact object-x tables become channel-relative fractions honouring the
-same rules (island clearance, early-level margins, patrol direction from
-`randomLo` bit 7).
+spawned; the ROM's pixel-exact object-x tables become channel-relative
+fractions honouring the same rules (island clearance, early-level margins).
+Enemy movement is faithful: ships/helis patrol at constant speed and reverse
+at the banks (the hardware playfield collision), planes fly straight at double
+speed and wrap at the screen edge instead of turning, and movement is gated by
+section level (level 1 idle → level 2 planes → level 3+ everything), exactly
+as the cartridge did it.
 
 ## How it works (architecture)
 

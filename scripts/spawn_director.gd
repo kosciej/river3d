@@ -9,7 +9,8 @@ extends Node3D
 #
 # Port notes:
 #   * "house" blocks spawn nothing (bank scenery in the original)
-#   * "plane" enemies fly as helicopters (this port has no fixed-wing enemy)
+#   * ships/helis patrol and bounce off the banks; planes fly straight across
+#     at double speed and wrap at the screen edge — exactly the ROM's rules
 #   * a short grace stretch keeps a fresh run / respawn fair
 #   * everything behind the player is swept away
 # ---------------------------------------------------------------------------
@@ -97,8 +98,10 @@ func _place_block(idx: int) -> void:
 		match String(b.obj):
 			"ship":
 				kind = "boat"
-			"heli", "plane":
+			"heli":
 				kind = "heli"
+			"plane":
+				kind = "plane"
 			"fuel":
 				kind = "fuel"
 			_:
@@ -107,6 +110,8 @@ func _place_block(idx: int) -> void:
 		return
 	var e := EntityFactory.build(kind)
 	e.setup(player_ref, _rng, z)
+	e.enemy_level = int(b.level)   # ROM movement gate: 1 idle / 2 planes / 3+ all
+	e.spawn_dir = int(b.obj_dir)   # initial travel side from the ROM draw
 	if kind != "bridge":
 		# lateral placement straight from the ROM draw (obj_frac -1..1),
 		# pushed clear of islands exactly like the original's placement rules

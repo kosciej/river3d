@@ -261,7 +261,7 @@ func _compute_auto(delta: float) -> Dictionary:
 			if fzd > 5.0 and fzd < 240.0 and float(player.fuel) < Tune.FUEL_MAX * 0.85:
 				target_x = lerpf(target_x, e.global_position.x, 0.85)
 			continue
-		if e.kind != "boat" and e.kind != "depot" and e.kind != "heli":
+		if e.kind != "boat" and e.kind != "depot" and e.kind != "heli" and e.kind != "plane":
 			continue
 		var ez := z - e.global_position.z
 		if ez > 8.0 and ez < 330.0 and e.global_position.z > aim_z:

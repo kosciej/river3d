@@ -1,7 +1,9 @@
 class_name Boat
 extends EntityBase
 
-# Gunboat patrolling side to side on the water.
+# Gunboat — the ROM's ship behaviour: constant-speed patrol that REVERSES
+# when it touches the bank (hardware playfield collision in the original),
+# nose leading like the reflected sprite. No sine sweeps.
 
 
 func _configure() -> void:
@@ -9,11 +11,12 @@ func _configure() -> void:
 	points = Tune.PTS_BOAT
 	radius = 3.2
 	fx_scale = 0.9
-	_phase = rng.randf_range(0.0, TAU)
-	_amp = rng.randf_range(7.0, 12.0)
+	_dir = 1.0 if spawn_dir >= 0.0 else -1.0
 	var x := spawn_x if is_finite(spawn_x) else RiverShape.center_x(spawn_z)
-	_base_x = clampf(x, -(RiverShape.half_width(spawn_z) - 5.0), RiverShape.half_width(spawn_z) - 5.0)
+	var hw := RiverShape.half_width(spawn_z)
+	_base_x = clampf(x, -(hw - Tune.ENEMY_BANK_MARGIN), hw - Tune.ENEMY_BANK_MARGIN)
 	global_position = Vector3(_base_x, 0.65, spawn_z)
+	rotation.y = -PI * 0.5 * (1.0 if _dir >= 0.0 else -1.0)
 
 
 func _build_visual() -> void:
@@ -40,18 +43,25 @@ func _step(delta: float) -> void:
 	var z := global_position.z
 	var cx := RiverShape.center_x(z)
 	var hw := RiverShape.half_width(z)
-	var amp := minf(_amp, hw - 4.5)
-	var base_x := _base_x if is_finite(_base_x) else cx
-	var x := clampf(base_x + amp * sin(_t * 0.7 + _phase), cx - hw + 3.0, cx + hw - 3.0)
-	# islands: keep the patrol on one side instead of sweeping through the mound
+	var lo := cx - hw + Tune.ENEMY_BANK_MARGIN
+	var hi := cx + hw - Tune.ENEMY_BANK_MARGIN
+	if _movers_run():
+		global_position.x += _dir * Tune.ENEMY_PATROL_SPEED * delta
+	# islands: the patrol may not cross the mound — reverse before touching it
 	var ih := RiverShape.island_hw(z)
-	if ih > 0.0 and absf(x) < ih + 3.0:
-		x = (ih + 3.0) * (1.0 if x >= 0.0 else -1.0)
-	global_position.x = x
-	global_position.y = 0.65 + 0.12 * sin(_t * 2.1 + _phase)
-	rotation.z = -0.06 * cos(_t * 0.7 + _phase)
+	if ih > 0.0 and absf(global_position.x - cx) < ih + Tune.ENEMY_BANK_MARGIN:
+		global_position.x = cx + (ih + Tune.ENEMY_BANK_MARGIN) * (1.0 if global_position.x >= cx else -1.0)
+		_dir = -_dir
+	if global_position.x <= lo:
+		global_position.x = lo
+		_dir = 1.0
+	elif global_position.x >= hi:
+		global_position.x = hi
+		_dir = -1.0
+	var turn := _face_heading(_dir, delta)
+	global_position.y = 0.65 + 0.12 * sin(_t * 2.1)
+	rotation.z = clampf(turn * 0.10, -0.12, 0.12)  # heel into the swing
 
 
-var _phase := 0.0
-var _amp := 10.0
+var _dir := 1.0
 var _base_x := NAN

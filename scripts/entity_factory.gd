@@ -11,6 +11,8 @@ static func build(kind: String) -> EntityBase:
 			return Boat.new()
 		"heli":
 			return Heli.new()
+		"plane":
+			return JetEnemy.new()
 		"barge":
 			return Barge.new()
 		"bridge":

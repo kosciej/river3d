@@ -1,9 +1,11 @@
 class_name Heli
 extends EntityBase
 
-# Helicopter sweeping laterally across the river at jet altitude —
-# dodge it or shoot it. Reads like the Atari original's crossing copters
-# instead of an unfair homing missile.
+# Helicopter — the ROM's chopper: constant-speed patrol that REVERSES when it
+# touches a bank (playfield collision), idling until level 3. The nose stays
+# turned toward the jet (the 2D sprite only ever showed a profile; in 3D the
+# equivalent of the REFP1 flip is "face what you're engaging"), so you never
+# see its tail from behind.
 
 
 func _configure() -> void:
@@ -11,10 +13,10 @@ func _configure() -> void:
 	points = Tune.PTS_HELI
 	radius = 4.0
 	fx_scale = 1.0
-	_phase = rng.randf_range(0.0, TAU)
-	_speed_w = rng.randf_range(0.5, 0.9)
+	_dir = 1.0 if spawn_dir >= 0.0 else -1.0
 	var x := spawn_x if is_finite(spawn_x) else RiverShape.center_x(spawn_z)
-	_base_x = clampf(x, -(RiverShape.half_width(spawn_z) - 5.0), RiverShape.half_width(spawn_z) - 5.0)
+	var hw := RiverShape.half_width(spawn_z)
+	_base_x = clampf(x, -(hw - Tune.ENEMY_BANK_MARGIN), hw - Tune.ENEMY_BANK_MARGIN)
 	global_position = Vector3(_base_x, 8.0, spawn_z)
 
 
@@ -52,15 +54,34 @@ func _step(delta: float) -> void:
 	var z := global_position.z
 	var cx := RiverShape.center_x(z)
 	var hw := RiverShape.half_width(z)
-	var amp := minf(_amp, hw - 4.0)
-	var base_x := _base_x if is_finite(_base_x) else cx
-	global_position.x = clampf(base_x + amp * sin(_t * _speed_w + _phase), cx - hw + 3.0, cx + hw - 3.0)
-	global_position.y = 8.0 + 1.0 * sin(_t * 1.7 + _phase)
-	rotation.z = -0.10 * cos(_t * _speed_w + _phase)
+	var lo := cx - hw + Tune.ENEMY_BANK_MARGIN
+	var hi := cx + hw - Tune.ENEMY_BANK_MARGIN
+	if _movers_run():
+		global_position.x += _dir * Tune.ENEMY_PATROL_SPEED * delta
+	# islands: bounce off the mound instead of sweeping through it
+	var ih := RiverShape.island_hw(z)
+	if ih > 0.0 and absf(global_position.x - cx) < ih + Tune.ENEMY_BANK_MARGIN:
+		global_position.x = cx + (ih + Tune.ENEMY_BANK_MARGIN) * (1.0 if global_position.x >= cx else -1.0)
+		_dir = -_dir
+	if global_position.x <= lo:
+		global_position.x = lo
+		_dir = 1.0
+	elif global_position.x >= hi:
+		global_position.x = hi
+		_dir = -1.0
+	global_position.y = 8.0 + 0.5 * sin(_t * 1.7)
+	# nose tracks the jet — the ROM's sprite-flip equivalent, so the heli
+	# always presents its face to whoever is engaging it
+	if player != null and is_instance_valid(player):
+		var to_p := player.global_position - global_position
+		to_p.y = 0.0
+		if to_p.length_squared() > 1.0:
+			var target := atan2(-to_p.x, -to_p.z)
+			rotation.y = lerp_angle(rotation.y, target, clampf(6.0 * delta, 0.0, 1.0))
+	# bank into the patrol swing
+	rotation.z = lerp(rotation.z, -_dir * 0.14, clampf(4.0 * delta, 0.0, 1.0))
 
 
 var _base_x := NAN
-var _phase := 0.0
-var _amp := 12.0
-var _speed_w := 0.7
+var _dir := 1.0
 var _rotor: Node3D

@@ -17,6 +17,8 @@ var radius := 3.0
 var fx_scale := 1.0
 var spawn_z := 0.0           # world Z where the spawner wants this entity
 var spawn_x := NAN           # world X from the 1982 block draw (NAN = self-place)
+var spawn_dir := 1           # initial travel direction from the ROM draw (±1)
+var enemy_level := 1         # 1982 section level: 1 = movers idle, 2 = planes only, 3+ = all
 
 var player: Node3D = null
 var rng: RandomNumberGenerator = null
@@ -30,6 +32,27 @@ func setup(pl: Node3D, rg: RandomNumberGenerator, z: float) -> void:
 	player = pl
 	rng = rg
 	spawn_z = z
+
+
+## ROM movement gate: at level 1 nothing moves, at level 2 only planes fly,
+## from level 3 the whole river patrols (Jentzsch disassembly, .loopEnemies).
+func _movers_run() -> bool:
+	if enemy_level >= 3:
+		return true
+	if enemy_level == 2:
+		return kind == "plane"
+	return false
+
+
+## Yaws the node so its nose (-Z) points along `dir` (+1 = starboard/+X),
+## the 3D equivalent of the ROM's REFP1 sprite flip on DIRECTION_FLAG.
+## Returns the signed turn rate so hulls can bank into the swing.
+func _face_heading(dir: float, delta: float) -> float:
+	var target := -PI * 0.5 * (1.0 if dir >= 0.0 else -1.0)
+	var diff := wrapf(target - rotation.y, -PI, PI)
+	var turn := clampf(diff * Tune.ENEMY_TURN_RATE, -Tune.ENEMY_TURN_RATE, Tune.ENEMY_TURN_RATE)
+	rotation.y += turn * delta
+	return turn
 
 
 func _ready() -> void:
