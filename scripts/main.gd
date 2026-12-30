@@ -239,7 +239,7 @@ func _sync_pause() -> void:
 
 # ============================================================================
 # Autopilot — steers like a decent human: aims mid-channel, pre-fire at
-# bridges, thread the barge corridor, swerve around boats/helis.
+# bridges, swerve around boats/helis.
 # ============================================================================
 
 func _compute_auto(delta: float) -> Dictionary:
@@ -254,7 +254,7 @@ func _compute_auto(delta: float) -> Dictionary:
 		_auto_pulse_t = randf_range(0.9, 1.6)
 		fire = true
 
-	# 1) aim at the closest boat/depot ahead — line up, then fire, like a human
+	# 1) aim at the closest boat ahead — line up, then fire, like a human
 	var aim_z := -1e18
 	for c in entity_root.get_children():
 		var e := c as EntityBase
@@ -266,30 +266,23 @@ func _compute_auto(delta: float) -> Dictionary:
 			if fzd > 5.0 and fzd < 240.0 and float(player.fuel) < Tune.FUEL_MAX * 0.85:
 				target_x = lerpf(target_x, e.global_position.x, 0.85)
 			continue
-		if e.kind != "boat" and e.kind != "depot" and e.kind != "heli" and e.kind != "plane":
+		if e.kind != "boat" and e.kind != "heli" and e.kind != "plane":
 			continue
 		var ez := z - e.global_position.z
 		if ez > 8.0 and ez < 330.0 and e.global_position.z > aim_z:
 			aim_z = e.global_position.z
 			var ecz := RiverShape.center_x(e.global_position.z)
 			var ehw := RiverShape.half_width(e.global_position.z)
-			# depots sit just past the banks; movers stay on the water/air lane
-			var lim := 4.5 if e.kind == "depot" else ehw - 4.0
+			var lim := ehw - 4.0
 			target_x = clampf(e.global_position.x, ecz - ehw - lim, ecz + ehw + lim)
 			if absf(target_x - x) < 4.0 or absf(e.global_position.x - x) < 8.0:
 				fire = true
 
-	# 2) blockers override everything: shoot bridges, thread the barge corridor
+	# 2) blockers override everything: shoot bridges
 	var bl := director.nearest_blocker_ahead(z, 280.0)
 	if bl != null and not bl.dead:
-		var d := z - bl.global_position.z
-		if bl.kind == "bridge":
-			if d < 360.0:
-				fire = true
-		else:
-			target_x = bl.passage_x()
-			if d < 140.0:
-				fire = true
+		if z - bl.global_position.z < 360.0:
+			fire = true
 
 	# 3) islands & banks: whenever ANY probe sees a mound — from just behind
 	#    the nose to ~125 m ahead — commit to ONE side channel and hold it

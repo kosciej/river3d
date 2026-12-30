@@ -148,7 +148,7 @@ scripts/
   river_world.gd         chunk streaming + animated water plane
   water.gdshader         stylized water (foam hugs the banks via same formulas)
   entity_base.gd         sensor/hp/death plumbing shared by all entities
-  entities/*.gd          boat, heli, barge, bridge, depot, fuel pickup
+  entities/*.gd          boat, heli, plane, bridge, fuel pickup
   entity_factory.gd      kind string -> entity
   spawn_director.gd      ROM object table -> entities, sweeping, fairness
   player.gd              flight model, fuel, weapons, chase cam with shake

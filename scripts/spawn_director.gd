@@ -59,18 +59,6 @@ func sweep_behind(player_z: float) -> void:
 			c.queue_free()
 
 
-## Remove everything between two Z bounds (used to clear a respawn area).
-func clear_range(z_from: float, z_to: float) -> void:
-	for c in container.get_children():
-		var z: float = c.global_position.z
-		if z >= z_from and z <= z_to:
-			var e := c as EntityBase
-			if e != null:
-				e.dead = true
-			container.remove_child(c)
-			c.queue_free()
-
-
 ## Nearest full-channel blocker ahead of the player (for the autopilot).
 func nearest_blocker_ahead(player_z: float, max_dist: float) -> EntityBase:
 	var best: EntityBase = null
@@ -79,7 +67,7 @@ func nearest_blocker_ahead(player_z: float, max_dist: float) -> EntityBase:
 		var e := c as EntityBase
 		if e == null or e.dead:
 			continue
-		if not (e.kind == "bridge" or e.kind == "barge"):
+		if e.kind != "bridge":
 			continue
 		var z := e.global_position.z
 		if z < player_z and z > player_z - max_dist and z > best_z:
@@ -134,10 +122,6 @@ func _on_entity_died(e: EntityBase) -> void:
 				player_ref.add_fuel(Tune.FUEL_PICKUP_AMOUNT)
 			Synth.sfx("pickup")
 			Fx.splash(get_parent() if get_parent() else self, e.global_position, 0.6)
-		"depot":
-			if player_ref != null and player_ref.has_method("add_fuel"):
-				player_ref.add_fuel(Tune.FUEL_MAX)
-			Synth.sfx("refuel")
 		_:
 			pass
 	game.add_points(e.points, e.global_position)

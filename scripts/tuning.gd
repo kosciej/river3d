@@ -7,7 +7,7 @@ extends RefCounted
 
 # Physics / collision layers (bit values). Assigned to Area3D nodes.
 const L_PLAYER := 1
-const L_OBSTACLE := 2   # solid stuff you crash into AND can shoot (bridges, barges, depots)
+const L_OBSTACLE := 2   # solid stuff you crash into AND can shoot (bridges)
 const L_ENEMY := 4      # shootable movers (boats, helicopters)
 const L_PICKUP := 8     # collectibles (fuel tanks)
 const L_BULLET := 16
@@ -53,9 +53,7 @@ const RESPAWN_INVULN := 2.2
 const PTS_BOAT := 100.0
 const PTS_HELI := 150.0
 const PTS_PLANE := 200.0        # ROM: the plane is the premium target (fast, one-way)
-const PTS_BARGE := 200.0
 const PTS_BRIDGE := 500.0
-const PTS_DEPOT := 800.0
 const PTS_PICKUP := 50.0
 
 # Enemy movement — the 1982 ROM's behaviour, scaled to metres:
@@ -66,10 +64,6 @@ const ENEMY_PATROL_SPEED := 11.0
 const ENEMY_PLANE_SPEED := 22.0
 const ENEMY_BANK_MARGIN := 4.5    # keep hulls/rotors off the shore ramp
 const ENEMY_TURN_RATE := 5.0      # rad/s — how fast a mover yaws into its new heading
-
-# Spawn director
-const MIN_BLOCKER_GAP := 135.0  # min distance between two full-channel blockers
-const PICKUP_BLOCKER_CLEAR := 45.0
 
 # Palette (stylized low-poly look)
 const COL_WATER_DEEP := Color("0d3a4a")

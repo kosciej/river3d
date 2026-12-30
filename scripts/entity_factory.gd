@@ -13,12 +13,8 @@ static func build(kind: String) -> EntityBase:
 			return Heli.new()
 		"plane":
 			return JetEnemy.new()
-		"barge":
-			return Barge.new()
 		"bridge":
 			return Bridge.new()
-		"depot":
-			return Depot.new()
 		"fuel":
 			return FuelPickup.new()
 	push_error("Unknown entity kind: %s" % kind)
