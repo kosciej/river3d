@@ -18,6 +18,7 @@ var mode := "none"
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 20
 	_dim = ColorRect.new()
 	_dim.color = Color(0.02, 0.03, 0.05, 0.55)

@@ -25,6 +25,7 @@ const ACCENT := Color("ffb347")
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
 
 	var root := Control.new()

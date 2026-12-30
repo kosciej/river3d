@@ -32,6 +32,10 @@ var _isl_hold_t := 0.0    # keeps the latch briefly after the last mound probe
 
 
 func _ready() -> void:
+	# Keep _process/_unhandled_input running while the tree is paused so
+	# P/Esc can unpause. Gameplay children are set PAUSABLE below (not
+	# INHERIT) so they freeze despite inheriting from an ALWAYS parent.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	game = get_node("/root/Game")
 	smoke = "--smoke" in OS.get_cmdline_user_args()
 	_setup_inputs()
@@ -39,20 +43,24 @@ func _ready() -> void:
 
 	world = RiverWorld.new()
 	world.name = "World"
+	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 
 	entity_root = Node3D.new()
 	entity_root.name = "Entities"
+	entity_root.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(entity_root)
 
 	director = SpawnDirector.new()
 	director.name = "Director"
+	director.process_mode = Node.PROCESS_MODE_PAUSABLE
 	director.container = entity_root
 	director.game = game
 	add_child(director)
 
 	player = PlayerCraft.new()
 	player.name = "Player"
+	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(player)
 	player.setup(game, entity_root)
 	player.player_died.connect(_on_player_died)
@@ -193,7 +201,7 @@ func start_run() -> void:
 	_sim_time = 0.0
 	_isl_side = 0
 	_isl_hold_t = 0.0
-	entity_root.process_mode = Node.PROCESS_MODE_INHERIT
+	get_tree().paused = false
 	overlay.hide_all()
 	hud.show_banner("GOOD LUCK", "Shoot bridges — grab the fuel drums — steer around the islands", 2.8)
 	Synth.sfx("click")
@@ -224,12 +232,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _sync_pause() -> void:
-	if int(game.state) == Game.State.PAUSED:
+	get_tree().paused = int(game.state) == Game.State.PAUSED
+	if get_tree().paused:
 		overlay.show_paused()
-		entity_root.process_mode = Node.PROCESS_MODE_DISABLED
 	else:
 		overlay.hide_all()
-		entity_root.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 # ============================================================================

@@ -65,6 +65,7 @@ static func flash(parent: Node, pos: Vector3, color: Color, duration: float) -> 
 	parent.add_child(l)
 	l.global_position = pos
 	var tw := parent.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_STOP)
 	tw.tween_property(l, "light_energy", 0.0, duration).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(l.queue_free)
 
