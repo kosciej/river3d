@@ -99,7 +99,7 @@ func _process(delta: float) -> void:
 	# engine audio follows flight state whenever we are simulated
 	var engine_on: bool = (st == Game.State.PLAYING or st == Game.State.MENU) \
 			and player.alive and player.engine_on
-	Synth.engine_update(engine_on, player.throttle_norm(), player.speed_norm())
+	Synth.engine_update(engine_on, player.throttle_norm(), player.speed_norm(), game.muted)
 
 	hud.update(delta, player, game)
 

@@ -82,8 +82,8 @@ func unlock_audio() -> void:
 
 
 ## Called every frame from Main.
-func engine_update(active: bool, thr_norm: float, spd_norm: float) -> void:
-	_engine_target = 0.16 + 0.12 * thr_norm if active else 0.0
+func engine_update(active: bool, thr_norm: float, spd_norm: float, muted: bool = false) -> void:
+	_engine_target = 0.0 if (muted or not active) else 0.16 + 0.12 * thr_norm
 	_engine_thr = thr_norm
 	_engine_spd = spd_norm
 
