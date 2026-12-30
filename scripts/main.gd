@@ -22,9 +22,6 @@ var _start_z := 0.0
 var _traveled := 0.0
 var _sim_time := 0.0
 var _stat_t := 0.0
-var _go_score := 0
-var _go_best := 0
-var _go_record := false
 var _auto_pulse_t := 1.0
 var _wall_t := 0.0
 var _isl_side := 0        # latched island-channel side: -1 / 0 / +1
@@ -175,12 +172,13 @@ func _cause_msg(cause: String) -> String:
 
 
 func _on_game_over(score: int, best: int, record: bool) -> void:
-	_go_score = score
-	_go_best = best
-	_go_record = record
+	var go_score := score
+	var go_best := best
+	var go_record := record
 	var t := get_tree().create_timer(1.1)
 	t.timeout.connect(func() -> void:
-		overlay.show_game_over(_go_score, _go_best, _go_record))
+		if int(game.state) == Game.State.GAME_OVER:
+			overlay.show_game_over(go_score, go_best, go_record))
 
 
 func _on_banner(title: String, sub: String, dur: float) -> void:
