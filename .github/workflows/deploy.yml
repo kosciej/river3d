@@ -15,7 +15,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Godot 4.8
+        run: |
+          set -euo pipefail
+          VER=4.8-stable
+          curl -sL -o godot-editor.zip "https://github.com/godotengine/godot/releases/download/${VER}/Godot_v${VER}_linux.x86_64.zip"
+          unzip -q godot-editor.zip -d godot-bin
+          rm godot-editor.zip
+          mv godot-bin/Godot_v*_linux.x86_64 godot-bin/godot
+          chmod +x godot-bin/godot
+
+      - name: Run headless generator test
+        run: |
+          set -euo pipefail
+          ./godot-bin/godot --headless --path . --script res://tools/test_river1982.gd | tee test-output.txt
+          grep -q "RESULT: ALL PASS" test-output.txt
+
   export:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

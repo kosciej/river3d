@@ -12,8 +12,11 @@ line:
 
 ```sh
 godot --path .                       # play
-godot --headless --path . --quit-after 60 -- --smoke   # automated test flight
+godot --headless --path . -- --smoke   # automated test flight
 ```
+
+The smoke run self-terminates after ~100 simulated seconds (do not add
+`--quit-after`: it counts frames, not seconds).
 
 (`tools/Godot.app` may contain a portable binary if you downloaded one.)
 
