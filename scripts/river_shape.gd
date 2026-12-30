@@ -12,6 +12,10 @@ extends RefCounted
 # ---------------------------------------------------------------------------
 
 static var run_offset := 0.0  # kept for decoration seeds only; the channel is fixed
+# block index -> Vector2i(first, last) of its island run. Deterministic
+# (fixed seed, reset() regenerates the identical river), so entries never
+# need invalidation; a miss simply rescans. Bounded by _prune_island_runs.
+static var _island_runs := {}
 
 
 ## The Atari playfield was mirrored, so the original river never wandered:
@@ -41,16 +45,34 @@ static func island_hw(z: float) -> float:
 	if not bool(River1982.block(i).island):
 		return 0.0
 	var a := i
-	while a > 0 and bool(River1982.block(a - 1).island):
-		a -= 1
 	var b := i
-	while bool(River1982.block(b + 1).island):
-		b += 1
+	if _island_runs.has(i):
+		var run: Vector2i = _island_runs[i]
+		a = run.x
+		b = run.y
+	else:
+		while a > 0 and bool(River1982.block(a - 1).island):
+			a -= 1
+		while bool(River1982.block(b + 1).island):
+			b += 1
+		_island_runs[i] = Vector2i(a, b)
+		_prune_island_runs(i)
 	var taper := smoothstep(0.0, 0.25, f - float(a)) * smoothstep(0.0, 0.25, float(b) + 1.0 - f)
 	# the mound is sized by the room available: narrow channels stay island-free
 	# so both side passages remain flyable
 	var ih := clampf((half_width(z) - 13.0) * 0.55, 0.0, 4.5) * taper
 	return ih if ih > 0.8 else 0.0
+
+
+## Drop cached runs far behind the current block once the cache grows large.
+## A dropped entry is recomputed on next use, so this only affects speed.
+static func _prune_island_runs(i: int) -> void:
+	if _island_runs.size() <= 8192:
+		return
+	var cutoff := i - 3200  # 200 sections, matching River1982's keep window
+	for key in _island_runs.keys():
+		if int(key) < cutoff:
+			_island_runs.erase(key)
 
 
 ## Height of the solid ground/waterbed at (x, z). Water level is y = 0.

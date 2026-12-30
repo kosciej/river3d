@@ -35,6 +35,11 @@ const ENEMY_TAB := ["ship", "heli", "ship", "heli", "plane", "ship", "heli", "he
 static var _state := SEED
 static var _sections := {}            # section index -> {level, blocks: Array[Dictionary]}
 static var _next_section := 0
+# Keep only the most recent _KEEP_SECTIONS sections. Older ones are dropped
+# from _sections as the frontier advances; block() rebuilds any dropped
+# section on demand (see _rebuild_section), so this bounds memory without
+# changing any returned value. 200 sections = 3200 blocks of headroom.
+const _KEEP_SECTIONS := 200
 
 
 static func reset() -> void:
@@ -63,7 +68,27 @@ static func block(idx: int) -> Dictionary:
 	idx = maxi(0, idx)
 	var sec := int(floor(float(idx) / float(BLOCKS_PER_SECTION)))
 	_ensure(sec)
+	if not _sections.has(sec):
+		_rebuild_section(sec)
 	return _sections[sec].blocks[idx - sec * BLOCKS_PER_SECTION]
+
+
+## Regenerate a pruned section by re-simulating from the seed, then restore
+## the generation frontier. O(sec) but only for pruned (far-behind) queries;
+## the sequence is deterministic, so the rebuilt section is identical.
+static func _rebuild_section(sec: int) -> void:
+	var saved_state := _state
+	var saved_next := _next_section
+	var saved_sections := _sections
+	_state = SEED
+	_next_section = 0
+	_sections = {}
+	_ensure(sec)
+	var rebuilt = _sections[sec]
+	_state = saved_state
+	_next_section = saved_next
+	_sections = saved_sections
+	_sections[sec] = rebuilt
 
 
 static func _ensure(sec: int) -> void:
@@ -120,6 +145,10 @@ static func _generate_section() -> void:
 		})
 	_sections[s] = {"level": level, "blocks": blocks}
 	_next_section += 1
+	# Prune the section that just fell out of the keep window (if any).
+	# Single O(1) erase per generated section; block() rebuilds it on demand.
+	if _next_section > _KEEP_SECTIONS:
+		_sections.erase(_next_section - _KEEP_SECTIONS - 1)
 
 
 static func _pick_id(lo: int, pf: int, valley: bool) -> int:
