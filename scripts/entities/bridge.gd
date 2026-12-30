@@ -25,6 +25,10 @@ func _build_visual() -> void:
 		_box(self, Vector3(2.0, 1.0, 5.0), Vector3(s * (hw + 7.0), 6.8, 0.0), concrete.darkened(0.3))
 
 
+func layer_bits() -> int:
+	return Tune.L_OBSTACLE
+
+
 func make_shape() -> Shape3D:
 	var b := BoxShape3D.new()
 	b.size = Vector3(_span, 14.0, 6.5)
