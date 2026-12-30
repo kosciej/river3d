@@ -277,10 +277,21 @@ func _step_bullets(delta: float) -> void:
 		if not rec.active or n == null or not is_instance_valid(n):
 			_bullets.remove_at(i)
 			continue
-		var step_len := Tune.BULLET_SPEED * delta
-		rec.dist += step_len
-		n.global_position += Vector3(0.0, 0.0, -step_len)
-		if rec.dist > Tune.BULLET_RANGE or n.global_position.z > global_position.z + 40.0:
+		# Sub-step so no single advance exceeds 2 m: at 230 m/s a 30 fps
+		# frame is ~7.7 m, which could tunnel through a 6.5 m bridge
+		# between physics-ticked Area3D detections. Checking range /
+		# behind-player between chunks preserves the expiry semantics.
+		var remaining := Tune.BULLET_SPEED * delta
+		var expired := false
+		while remaining > 0.0 and rec.active:
+			var chunk := minf(2.0, remaining)
+			rec.dist += chunk
+			n.global_position += Vector3(0.0, 0.0, -chunk)
+			remaining -= chunk
+			if rec.dist > Tune.BULLET_RANGE or n.global_position.z > global_position.z + 40.0:
+				expired = true
+				break
+		if expired:
 			rec.active = false
 			_bullets.remove_at(i)
 			if is_instance_valid(n):
