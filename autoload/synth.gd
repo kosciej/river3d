@@ -37,23 +37,32 @@ func _ready() -> void:
 	_bake_pool("crash", _gen_crash(), 2)
 	_bake_pool("click", _gen_click(), 2)
 
-	_engine_stream = AudioStreamGenerator.new()
-	_engine_stream.mix_rate = RATE
-	_engine_stream.buffer_length = 0.12
-	_engine_player = AudioStreamPlayer.new()
-	_engine_player.stream = _engine_stream
-	_engine_player.volume_db = -9.0
-	add_child(_engine_player)
-	if _unlocked:
-		_engine_player.play()
-	# else: browsers require a user gesture before audio may run;
-	# Main calls unlock_audio() on first input.
+	# Headless runs (unit tests, --quit-after) have no audio device and
+	# shutdown happens without a main-loop iteration for AudioServer to
+	# reclaim stopped generator playback, so skip the engine entirely;
+	# _engine_player/_engine_stream stay null and the null guards in
+	# _process/_exit_tree/unlock_audio handle that.
+	if DisplayServer.get_name() != "headless":
+		_engine_stream = AudioStreamGenerator.new()
+		_engine_stream.mix_rate = RATE
+		_engine_stream.buffer_length = 0.12
+		_engine_player = AudioStreamPlayer.new()
+		_engine_player.stream = _engine_stream
+		_engine_player.volume_db = -9.0
+		add_child(_engine_player)
+		if _unlocked:
+			_engine_player.play()
+		# else: browsers require a user gesture before audio may run;
+		# Main calls unlock_audio() on first input.
 
 
 func _exit_tree() -> void:
 	# release the generator playback so shutdown doesn't report leaked objects
 	if _engine_player != null and is_instance_valid(_engine_player):
 		_engine_player.stop()
+		_engine_player.stream = null
+	if _engine_stream != null and is_instance_valid(_engine_stream):
+		_engine_stream = null
 
 
 func sfx(name: String) -> void:
