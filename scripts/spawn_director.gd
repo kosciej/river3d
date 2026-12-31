@@ -28,10 +28,14 @@ var run_seed := 0
 
 
 func reset(player_z: float, seed_value: int) -> void:
-	for c in container.get_children():
+	for c in container.get_children().duplicate():
 		var e := c as EntityBase
 		if e != null:
 			e.dead = true
+		# Detach now so the next frame's schedule_until()/autopilot never
+		# sees stale children, but defer the actual free: reset() can run
+		# from area_entered during physics dispatch, where free() is unsafe.
+		container.remove_child(c)
 		c.queue_free()
 	River1982.reset()          # rewind to $A814 — the same river every run
 	run_seed = seed_value
@@ -50,13 +54,13 @@ func schedule_until(target_z: float) -> void:
 
 func sweep_behind(player_z: float) -> void:
 	var cutoff := player_z + Tune.BEHIND_RECYCLE
-	for c in container.get_children():
+	for c in container.get_children().duplicate():
 		if c.global_position.z > cutoff:
 			var e := c as EntityBase
 			if e != null:
 				e.dead = true
 			container.remove_child(c)
-			c.queue_free()
+			c.free()
 
 
 ## Nearest full-channel blocker ahead of the player (for the autopilot).
