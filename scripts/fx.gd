@@ -117,13 +117,13 @@ static func tick(delta: float) -> void:
 static func _tick_wakes(delta: float) -> void:
 	for i in range(_wakes.size() - 1, -1, -1):
 		var w: Dictionary = _wakes[i]
-		w["age"] = float(w["age"]) + delta
-		var m: MeshInstance3D = w["node"]
-		if float(w["age"]) >= float(w["life"]) or m == null or not is_instance_valid(m):
-			if m != null and is_instance_valid(m):
+		var m = w["node"]  # untyped: a queued-free node must not throw on assign
+		if not is_instance_valid(m) or float(w["age"]) + delta >= float(w["life"]):
+			if is_instance_valid(m):
 				m.queue_free()
 			_wakes.remove_at(i)
 			continue
+		w["age"] = float(w["age"]) + delta
 		var k := float(w["age"]) / float(w["life"])
 		m.scale = Vector3.ONE * (float(w["base"]) * (1.0 + 1.6 * k))
 
@@ -134,8 +134,8 @@ static func clear_all() -> void:
 			d.node.queue_free()
 	_live.clear()
 	for w in _wakes:
-		var m: MeshInstance3D = w["node"]
-		if m != null and is_instance_valid(m):
+		var m = w["node"]
+		if is_instance_valid(m):
 			m.queue_free()
 	_wakes.clear()
 
