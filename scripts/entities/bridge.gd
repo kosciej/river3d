@@ -16,13 +16,13 @@ func _configure() -> void:
 
 func _build_visual() -> void:
 	var concrete := Color("9a958a")
-	_box(self, Vector3(_span, 1.4, 6.0), Vector3(0.0, 5.6, 0.0), concrete)
-	_box(self, Vector3(_span, 0.5, 0.6), Vector3(0.0, 6.6, -2.7), Color("c23b2e"))
-	_box(self, Vector3(_span, 0.5, 0.6), Vector3(0.0, 6.6, 2.7), Color("c23b2e"))
+	_box(self, Vector3(_span, 1.4, 6.0), Vector3(0.0, 5.6, 0.0), concrete, 0.0, 0.95)
+	_box(self, Vector3(_span, 0.5, 0.6), Vector3(0.0, 6.6, -2.7), Color("c23b2e"), 0.3, 0.5)
+	_box(self, Vector3(_span, 0.5, 0.6), Vector3(0.0, 6.6, 2.7), Color("c23b2e"), 0.3, 0.5)
 	var hw := RiverShape.half_width(spawn_z)
 	for s in [-1.0, 1.0]:
-		_box(self, Vector3(3.0, 7.0, 4.0), Vector3(s * (hw + 7.0), 3.0, 0.0), concrete.darkened(0.15))
-		_box(self, Vector3(2.0, 1.0, 5.0), Vector3(s * (hw + 7.0), 6.8, 0.0), concrete.darkened(0.3))
+		_box(self, Vector3(3.0, 7.0, 4.0), Vector3(s * (hw + 7.0), 3.0, 0.0), concrete.darkened(0.15), 0.0, 0.95)
+		_box(self, Vector3(2.0, 1.0, 5.0), Vector3(s * (hw + 7.0), 6.8, 0.0), concrete.darkened(0.3), 0.0, 0.95)
 
 
 func layer_bits() -> int:

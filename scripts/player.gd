@@ -365,18 +365,18 @@ func _build_model() -> void:
 	add_child(model)
 	var body_col := Color("7d8a99")
 	var dark_col := Color("4a5560")
-	_box(model, Vector3(0.95, 0.7, 4.8), Vector3(0.0, 0.0, 0.0), body_col)
-	_box(model, Vector3(0.55, 0.45, 1.4), Vector3(0.0, 0.05, -2.8), body_col.darkened(0.1))
-	_box(model, Vector3(0.6, 0.35, 1.3), Vector3(0.0, 0.42, -0.9), Color("9fd7e8"))  # canopy
+	_box(model, Vector3(0.95, 0.7, 4.8), Vector3(0.0, 0.0, 0.0), body_col, 0.55, 0.4)
+	_box(model, Vector3(0.55, 0.45, 1.4), Vector3(0.0, 0.05, -2.8), body_col.darkened(0.1), 0.55, 0.4)
+	_box(model, Vector3(0.6, 0.35, 1.3), Vector3(0.0, 0.42, -0.9), Color("9fd7e8"), 0.2, 0.1)  # canopy glass
 	# swept wings
 	for s in [-1.0, 1.0]:
-		var wing := _box(model, Vector3(3.4, 0.14, 1.5), Vector3(s * 2.1, -0.05, 0.7), dark_col)
+		var wing := _box(model, Vector3(3.4, 0.14, 1.5), Vector3(s * 2.1, -0.05, 0.7), dark_col, 0.65, 0.35)
 		wing.rotation.y = s * 0.45
-		var tip := _box(model, Vector3(0.5, 0.16, 0.9), Vector3(s * 3.4, -0.05, 1.35), Color("c23b2e"))
+		var tip := _box(model, Vector3(0.5, 0.16, 0.9), Vector3(s * 3.4, -0.05, 1.35), Color("c23b2e"), 0.3, 0.5)
 		tip.rotation.y = s * 0.45
 	# tail
-	_box(model, Vector3(0.16, 1.3, 1.1), Vector3(0.0, 0.75, 2.1), dark_col)
-	_box(model, Vector3(2.2, 0.12, 0.9), Vector3(0.0, 0.25, 2.2), dark_col)
+	_box(model, Vector3(0.16, 1.3, 1.1), Vector3(0.0, 0.75, 2.1), dark_col, 0.65, 0.35)
+	_box(model, Vector3(2.2, 0.12, 0.9), Vector3(0.0, 0.25, 2.2), dark_col, 0.65, 0.35)
 	# engines (glow blocks)
 	for s in [-1.0, 1.0]:
 		var eng := _box(model, Vector3(0.42, 0.42, 0.5), Vector3(s * 0.55, -0.05, 2.45), Color(1.0, 0.55, 0.15))
@@ -384,14 +384,16 @@ func _build_model() -> void:
 			eng.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
-func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
+func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color,
+		metallic := 0.0, roughness := 0.85) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
 	mi.mesh = bm
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.roughness = 0.85
+	m.roughness = roughness
+	m.metallic = metallic
 	mi.material_override = m
 	mi.position = pos
 	parent.add_child(mi)

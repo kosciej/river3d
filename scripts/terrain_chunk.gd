@@ -100,6 +100,12 @@ func _emit_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) 
 		c = tmp
 		n = -n
 	n = n.normalized()
+	# Slope-aware shading: steep faces read as exposed rock regardless of
+	# height, gentle faces keep their biome colour. This is what separates
+	# a bank from a mountain when the sun rakes across it.
+	var steep = clampf((0.88 - n.y) * 1.6, 0.0, 0.7)
+	col = col.lerp(Tune.COL_ROCK, steep)
+	col *= 1.0 - steep * 0.35
 	_push_v(st, a, n, col)
 	_push_v(st, b, n, col)
 	_push_v(st, c, n, col)
@@ -142,7 +148,11 @@ func _face_color(x: float, z: float, h: float, salt: int) -> Color:
 			col = Tune.COL_SAND
 		else:
 			var g := RiverShape.smooth_noise2(x * 0.045 + 3.1, z * 0.045)
+			var g2 := RiverShape.smooth_noise2(x * 0.13 + 11.7, z * 0.13)
 			col = Tune.COL_GRASS.lerp(Tune.COL_GRASS_DARK, g)
+			# Dry grass patches at fine scale, so the valley floor is
+			# mottled like real terrain instead of a flat wash.
+			col = col.lerp(Color("8a8a4a"), clampf((g2 - 0.62) * 2.2, 0.0, 0.45))
 			if h > 12.0:
 				col = col.lerp(Tune.COL_ROCK, clampf((h - 12.0) / 10.0, 0.0, 1.0))
 			if tdist > 30.0:
@@ -173,8 +183,9 @@ static func _material() -> StandardMaterial3D:
 	if _terrain_mat == null:
 		_terrain_mat = StandardMaterial3D.new()
 		_terrain_mat.vertex_color_use_as_albedo = true
-		_terrain_mat.roughness = 1.0
+		_terrain_mat.roughness = 0.95
 		_terrain_mat.metallic = 0.0
+		_terrain_mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 		_terrain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _terrain_mat
 

@@ -21,12 +21,12 @@ func _configure() -> void:
 
 func _build_visual() -> void:
 	var hull_col := Color("46523f")
-	_box(self, Vector3(3.2, 1.3, 8.5), Vector3(0.0, 0.65, 0.0), hull_col)
+	_box(self, Vector3(3.2, 1.3, 8.5), Vector3(0.0, 0.65, 0.0), hull_col, 0.55, 0.45)
 	# white deck stripe for contrast against the water
-	_box(self, Vector3(3.3, 0.35, 8.6), Vector3(0.0, 1.15, 0.0), Color("d8d3c4"))
-	_box(self, Vector3(2.4, 1.0, 3.4), Vector3(0.0, 1.8, -0.7), Color("5a6650"))
-	_box(self, Vector3(0.35, 1.9, 0.35), Vector3(0.0, 3.0, 1.9), Color("222822"))
-	_box(self, Vector3(1.7, 0.6, 1.4), Vector3(0.0, 1.4, 2.9), Color("c23b2e"))
+	_box(self, Vector3(3.3, 0.35, 8.6), Vector3(0.0, 1.15, 0.0), Color("d8d3c4"), 0.1, 0.7)
+	_box(self, Vector3(2.4, 1.0, 3.4), Vector3(0.0, 1.8, -0.7), Color("5a6650"), 0.4, 0.55)
+	_box(self, Vector3(0.35, 1.9, 0.35), Vector3(0.0, 3.0, 1.9), Color("222822"), 0.7, 0.3)
+	_box(self, Vector3(1.7, 0.6, 1.4), Vector3(0.0, 1.4, 2.9), Color("c23b2e"), 0.3, 0.5)
 
 
 func make_shape() -> Shape3D:

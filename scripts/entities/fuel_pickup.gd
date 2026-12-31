@@ -29,12 +29,12 @@ func _configure() -> void:
 
 
 func _build_visual() -> void:
-	_cyl(self, 1.15, 1.9, Vector3.ZERO, Color("d8b13a"))
-	_cyl(self, 1.2, 0.45, Vector3(0.0, 0.4, 0.0), Color("b03a2e"))
+	_cyl(self, 1.15, 1.9, Vector3.ZERO, Color("d8b13a"), 0.65, 0.35)
+	_cyl(self, 1.2, 0.45, Vector3(0.0, 0.4, 0.0), Color("b03a2e"), 0.4, 0.4)
 	# tall marker pole with a pennant — the "grab line" that makes the
 	# mid-air catch readable (and justifies the tall hitbox)
-	_box(self, Vector3(0.14, 6.5, 0.14), Vector3(0.0, 4.2, 0.0), Color("8f8a80"))
-	_box(self, Vector3(0.1, 0.9, 1.6), Vector3(0.0, 6.6, 0.8), Color("e05545"))
+	_box(self, Vector3(0.14, 6.5, 0.14), Vector3(0.0, 4.2, 0.0), Color("8f8a80"), 0.8, 0.3)
+	_box(self, Vector3(0.1, 0.9, 1.6), Vector3(0.0, 6.6, 0.8), Color("e05545"), 0.05, 0.9)
 
 
 func layer_bits() -> int:

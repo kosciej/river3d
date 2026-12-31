@@ -144,35 +144,37 @@ func _death_sfx() -> String:
 
 # -- mesh helpers -------------------------------------------------------------
 
-static func _mat(color: Color, unshaded := false) -> StandardMaterial3D:
+static func _mat(color: Color, unshaded := false, metallic := 0.0, roughness := 0.9) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.roughness = 0.9
-	m.metallic = 0.0
+	m.roughness = roughness
+	m.metallic = metallic
 	if unshaded and "shading_mode" in m:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
 
 
-func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
+func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color,
+		metallic := 0.0, roughness := 0.9) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = size
 	mi.mesh = bm
-	mi.material_override = _mat(color)
+	mi.material_override = _mat(color, false, metallic, roughness)
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
 
 
-func _cyl(parent: Node3D, r: float, height: float, pos: Vector3, color: Color) -> MeshInstance3D:
+func _cyl(parent: Node3D, r: float, height: float, pos: Vector3, color: Color,
+		metallic := 0.0, roughness := 0.9) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = r
 	cm.bottom_radius = r
 	cm.height = height
 	mi.mesh = cm
-	mi.material_override = _mat(color)
+	mi.material_override = _mat(color, false, metallic, roughness)
 	mi.position = pos
 	parent.add_child(mi)
 	return mi

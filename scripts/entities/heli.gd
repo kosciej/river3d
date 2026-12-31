@@ -28,12 +28,12 @@ func _build_visual() -> void:
 	sm.height = 3.8
 	m.mesh = sm
 	m.scale = Vector3(1.0, 0.8, 1.3)
-	m.material_override = _mat(body_col)
+	m.material_override = _mat(body_col, false, 0.5, 0.45)
 	add_child(m)
-	# cockpit glass
-	_box(self, Vector3(1.2, 0.9, 1.1), Vector3(0.0, 0.2, -1.6), Color("9fd7e8"))
-	_box(self, Vector3(0.6, 0.6, 5.0), Vector3(0.0, 0.4, 3.6), body_col.darkened(0.25))
-	_box(self, Vector3(0.25, 1.7, 1.1), Vector3(0.0, 1.1, 5.9), body_col.darkened(0.25))
+	# cockpit glass — glossy, so the sun catches it
+	_box(self, Vector3(1.2, 0.9, 1.1), Vector3(0.0, 0.2, -1.6), Color("9fd7e8"), 0.2, 0.12)
+	_box(self, Vector3(0.6, 0.6, 5.0), Vector3(0.0, 0.4, 3.6), body_col.darkened(0.25), 0.5, 0.45)
+	_box(self, Vector3(0.25, 1.7, 1.1), Vector3(0.0, 1.1, 5.9), body_col.darkened(0.25), 0.5, 0.45)
 	_rotor = Node3D.new()
 	_rotor.position = Vector3(0.0, 2.0, 0.0)
 	add_child(_rotor)

@@ -349,20 +349,60 @@ func _register(action: String, keys: Array) -> void:
 func _build_environment() -> void:
 	var env := Environment.new()
 	_put(env, "background_mode", Environment.BG_SKY)
+	# Physical (scattering) sky: sun disc, Rayleigh/Mie tinting and a
+	# warm horizon that matches the water shader's reflection colour.
 	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
+	var sm := PhysicalSkyMaterial.new()
 	_put(sm, "sky_top_color", Color("2f6fbd"))
 	_put(sm, "sky_horizon_color", Color("bcd8e6"))
+	_put(sm, "sky_curve", 0.08)
+	_put(sm, "sky_energy_multiplier", 1.0)
 	_put(sm, "ground_bottom_color", Color("3a5a40"))
 	_put(sm, "ground_horizon_color", Color("8fb0a0"))
+	_put(sm, "ground_curve", 0.08)
+	_put(sm, "ground_energy_multiplier", 1.0)
+	_put(sm, "sun_angle_max", 40.0)
+	_put(sm, "sun_disk_size", 12.0)
 	sky.sky_material = sm
 	env.sky = sky
+	# Sky-lit ambient + reflections instead of a flat colour fill.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_put(env, "ambient_light_energy", 0.9)
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_put(env, "reflected_light_energy", 1.0)
+	# Photographic tone mapping + a touch of saturation/contrast.
+	_put(env, "tonemap_mode", Environment.TONE_MAPPER_ACES)
+	_put(env, "tonemap_exposure", 1.05)
+	_put(env, "tonemap_white", 4.0)
+	_put(env, "adjustment_enabled", true)
+	_put(env, "adjustment_brightness", 1.0)
+	_put(env, "adjustment_contrast", 1.08)
+	_put(env, "adjustment_saturation", 1.12)
+	# Bloom for engine exhaust / muzzle flashes, ambient occlusion for
+	# banks and hulls, and depth fog that fades the 950 m stream window.
+	_put(env, "glow_enabled", true)
+	_put(env, "glow_intensity", 0.6)
+	_put(env, "glow_strength", 0.9)
+	_put(env, "glow_blend_mode", Environment.GLOW_BLEND_MODE_ADDITIVE)
+	_put(env, "glow_hdr_threshold", 1.0)
+	_put(env, "glow_hdr_scale", 1.0)
+	_put(env, "glow_bloom_threshold", 0.85)
+	_put(env, "glow_bloom_intensity", 0.35)
+	_put(env, "ssao_enabled", true)
+	_put(env, "ssao_radius", 3.0)
+	_put(env, "ssao_blur_passes", 3)
+	_put(env, "ssao_detail", 0.4)
 	_put(env, "fog_enabled", true)
-	_put(env, "fog_density", 0.0015)
+	_put(env, "fog_mode", Environment.FOG_MODE_EXPONENTIAL)
 	_put(env, "fog_light_color", Color("bcd8e6"))
-	_put(env, "ambient_light_color", Color("bcd2ee"))
-	_put(env, "ambient_light_energy", 0.5)
-	_put(env, "tonemap_mode", Environment.TONE_MAPPER_FILMIC)
+	_put(env, "fog_light_energy", 1.0)
+	_put(env, "fog_density", 0.0012)
+	_put(env, "fog_sun_scatter", 0.4)
+	_put(env, "fog_height", 0.0)
+	_put(env, "fog_height_density", 0.001)
+	_put(env, "fog_aerial_perspective", 0.15)
+	_put(env, "fog_depth_begin", 250.0)
+	_put(env, "fog_depth_end", 1300.0)
 
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -371,8 +411,14 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-54.0, 30.0, -10.0)
 	sun.light_color = Color("fff1d6")
-	sun.light_energy = 1.25
+	sun.light_energy = 3.0
 	sun.shadow_enabled = true
+	_put(sun, "directional_shadow_mode", DirectionalLight3D.SHADOW_ORTHOGONAL)
+	_put(sun, "directional_shadow_max_distance", 450.0)
+	_put(sun, "directional_shadow_blend_splits", 2)
+	_put(sun, "shadow_bias", 0.05)
+	_put(sun, "shadow_normal_bias", 1.5)
+	_put(sun, "shadow_opacity", 0.6)
 	add_child(sun)
 
 
