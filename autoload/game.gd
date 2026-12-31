@@ -57,13 +57,14 @@ func toggle_pause() -> void:
 		_set_state(State.PLAYING)
 
 
-func add_points(base_pts: float, world_pos: Vector3) -> void:
+func add_points(base_pts: float, world_pos: Vector3, raises_combo := true) -> void:
 	if state != State.PLAYING:
 		return
 	var pts := int(round(base_pts * float(combo)))
 	score += pts
 	_combo_t = Tune.COMBO_WINDOW
-	combo = mini(combo + 1, Tune.COMBO_MAX)
+	if raises_combo:
+		combo = mini(combo + 1, Tune.COMBO_MAX)
 	popup_requested.emit(world_pos, "+%d" % pts, Tune.COL_ACCENT)
 	score_changed.emit(score, best)
 

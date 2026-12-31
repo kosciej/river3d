@@ -185,7 +185,9 @@ static func _obj_frac(lo: int) -> float:
 ##                the first levels never see anything narrower than 18 m)
 ##   7            straight-section standard width
 ##   9..14        island family — wide, the channel must split in two
-##   12           bridge approach
+##   12           bridge pattern (last block of a section), but _pick_id()
+##                can also return 12 mid-section, where the narrow 24.0
+##                width below applies — bridge implies 12, not vice versa
 static func half_width_for(pattern: int) -> float:
 	match pattern:
 		0:

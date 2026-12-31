@@ -158,6 +158,7 @@ scripts/
 tools/
    test_river1982.gd      headless unit test: LFSR period, structure, determinism
    probe_river.gd         dumps the generated river profile over a Z range
+   probe_enemies.gd       probes ROM object mix and JetEnemy/Heli movement gates
    serve_web.mjs          dependency-free static server for build/web
 ```
 

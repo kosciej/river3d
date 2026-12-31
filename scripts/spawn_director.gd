@@ -124,4 +124,6 @@ func _on_entity_died(e: EntityBase) -> void:
 			Fx.splash(get_parent() if get_parent() else self, e.global_position, 0.6)
 		_:
 			pass
-	game.add_points(e.points, e.global_position)
+	# Fuel pickups refresh the combo timer (via add_points) but do not raise
+	# the multiplier — only kills/bridges build the chain.
+	game.add_points(e.points, e.global_position, e.kind != "fuel")
