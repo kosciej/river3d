@@ -59,7 +59,7 @@ func _ready() -> void:
 	cone.height = 190.0
 	cone.radial_segments = 7
 	var ring_mat := StandardMaterial3D.new()
-	ring_mat.albedo_color = Color("5f6a6e")
+	ring_mat.albedo_color = Color("2f3d44")
 	ring_mat.roughness = 1.0
 	for i in 16:
 		var mi := MeshInstance3D.new()

@@ -54,7 +54,7 @@ float fbm(vec2 p) {
 // Returns a unit up-perturbed normal in world space.
 vec3 water_normal(vec2 p) {
 	float t = TIME;
-	float amp = 0.045;
+	float amp = 0.03;
 	vec2 grad = vec2(
 		sin(p.y * 0.55 + t * 2.1 + sin(p.x * 0.35) * 1.5) * 0.55
 		+ sin(p.y * 1.7 - t * 3.4 + sin(p.x * 0.9) * 2.0) * 0.30
@@ -85,12 +85,13 @@ void fragment() {
 	float caustic = fbm(vec2(v_world.x * 1.4, v_world.z * 1.4 - TIME * 1.1));
 	col += vec3(0.35, 0.45, 0.4) * shore * smoothstep(0.72, 0.95, caustic) * 0.35;
 
-	// Drifting current streaks downstream.
-	float streak = smoothstep(0.82, 0.99,
-			0.5 + 0.5 * sin(v_world.z * 0.9 - TIME * 3.2 + sin(v_world.x * 0.5 + TIME * 0.6) * 2.0));
-	col = mix(col, foam_color.rgb, streak * 0.10);
+	// (No global streak term — broad sine bands read as ribbons, not
+	// water. Motion comes from the normal perturbation + shore caustics.)
 
-	vec3 n = water_normal(p);
+	// water_normal() returns a WORLD-space normal; Godot's NORMAL
+	// built-in is view-space, so convert before use.
+	vec3 wn = water_normal(p);
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	vec3 view_dir = normalize(VIEW);
 
 	// Fresnel: grazing angles see the sky, head-on angles see the water body.
@@ -106,12 +107,13 @@ void fragment() {
 	float broad = pow(max(dot(n, half_vec), 0.0), 24.0);
 	col += vec3(0.5, 0.55, 0.6) * broad * 0.12;
 
-	// Bank foam: a noise-broken line hugging both shores, plus a
-	// soft inner foam wash where the current meets the bank.
-	float edge = (band - hw) / 2.2;
+	// Bank foam: a thin noise-broken line hugging both shores. The
+	// sigma must stay well under the channel half-width (~12 m) or
+	// narrow sections foam over their whole surface.
+	float edge = (band - hw) / 0.7;
 	float foam = exp(-edge * edge);
 	float break_ = fbm(vec2(v_world.x * 0.7, v_world.z * 0.35 - TIME * 0.6));
-	float foam_amt = clamp(foam * (0.55 + 0.65 * break_) * 0.55, 0.0, 0.6);
+	float foam_amt = clamp(foam * (0.45 + 0.55 * break_) * 0.3, 0.0, 0.3);
 	col = mix(col, foam_color.rgb, foam_amt);
 
 	ALBEDO = col;
@@ -119,7 +121,8 @@ void fragment() {
 	ROUGHNESS = 0.22;
 	SPECULAR = 0.65;
 	METALLIC = 0.0;
-	// Shallow water is nearly clear; deep water is opaque. This lets the
-	// terrain riverbed (rendered under the plane) show through the banks.
-	ALPHA = mix(0.42, 0.94, depth_f);
+	// Water stays essentially opaque (0.92 near the banks, 1.0 deep) so
+	// the ground under it never reads as translucent glass; the depth
+	// tint above already sells shallows without see-through.
+	ALPHA = mix(0.92, 1.0, depth_f);
 }

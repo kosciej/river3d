@@ -159,8 +159,8 @@ func _add_tree(st: SurfaceTool, base: Vector3, radius: float, height: float,
 # foliage canopies and boulders; normals are per-face, matching the
 # terrain mesh's flat shading.
 func _add_blob(st: SurfaceTool, center: Vector3, radii: Vector3, col: Color) -> void:
-	var rings := 3
-	var segs := 8
+	var rings := 4
+	var segs := 10
 	for ring in range(rings):
 		var t0 := float(ring) / float(rings)
 		var t1 := float(ring + 1) / float(rings)
@@ -201,7 +201,9 @@ func _face_color(x: float, z: float, h: float, salt: int) -> Color:
 	if h < -0.4:
 		col = Tune.COL_WATER_DEEP.lerp(Tune.COL_WATER_SHALLOW, clampf((h + 2.6) / 2.2, 0.0, 1.0))
 	else:
-		if tdist < 6.0:
+		if tdist < 1.5:
+			# Very narrow wet-sand rim only — the shore ramp beyond it
+			# is grass/rock, not pale sand (sun-clipped sand reads white).
 			col = Tune.COL_SAND
 		else:
 			var g := RiverShape.smooth_noise2(x * 0.045 + 3.1, z * 0.045)

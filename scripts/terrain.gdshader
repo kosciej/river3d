@@ -39,8 +39,9 @@ void fragment() {
 	vec3 base = COLOR.rgb;
 	// Triplanar weights from the geometric normal: ground is Y-dominant,
 	// steep faces use the XZ plane so rock grain follows the slope.
-	vec3 nrm = normalize(NORMAL);
-	vec3 w = pow(abs(nrm), vec3(3.0));
+	// NORMAL is view-space; triplanar weights need the world normal.
+	vec3 wn = normalize((VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 w = pow(abs(wn), vec3(3.0));
 	w /= max(w.x + w.y + w.z, 0.001);
 	vec2 p_xy = v_world.xy;
 	vec2 p_yz = v_world.zy;
@@ -51,23 +52,24 @@ void fragment() {
 	float d_xz = fbm(p_xz * 0.08) * 0.6 + fbm(p_xz * 0.55) * 0.4;
 	float detail = d_xy * w.z + d_yz * w.x + d_xz * w.y;
 	// Slope: steep faces are bare rock no matter what the biome mask says.
-	float slope = 1.0 - abs(nrm.y);
+	float slope = 1.0 - abs(wn.y);
 	float rock_mix = smoothstep(0.25, 0.6, slope);
 	vec3 rock = vec3(0.42, 0.40, 0.36) * (0.85 + 0.3 * detail);
 	// High ground tints towards grey mountain stone.
 	float high = smoothstep(18.0, 45.0, v_world.y);
 	vec3 col = mix(base, rock, rock_mix * 0.85);
 	col = mix(col, vec3(0.38, 0.42, 0.44), high * 0.45);
-	// Micro-relief: brighten ridges, darken hollows.
-	col *= 0.82 + 0.36 * detail;
+	// Micro-relief: brighten ridges, darken hollows. Keep the range
+	// modest — the sun + ACES already push highlights hard.
+	col *= 0.88 + 0.22 * detail;
 	// Normal perturbation from the fine-scale noise gradient.
 	float eps = 0.35;
 	vec2 g = vec2(
 		fbm(p_xz * 0.55 + vec2(eps, 0.0)) - fbm(p_xz * 0.55 - vec2(eps, 0.0)),
 		fbm(p_xz * 0.55 + vec2(0.0, eps)) - fbm(p_xz * 0.55 - vec2(0.0, eps)));
-	vec3 perturbed = normalize(vec3(nrm.x - g.x * 0.35, nrm.y, nrm.z - g.y * 0.35));
+	vec3 perturbed_w = normalize(vec3(wn.x - g.x * 0.35, wn.y, wn.z - g.y * 0.35));
 	ALBEDO = col;
-	NORMAL = perturbed;
+	NORMAL = normalize((INV_VIEW_MATRIX * vec4(perturbed_w, 0.0)).xyz);
 	ROUGHNESS = clamp(0.92 + (detail - 0.5) * 0.12, 0.85, 1.0);
 	SPECULAR = 0.45;
 	METALLIC = 0.0;

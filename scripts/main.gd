@@ -349,30 +349,41 @@ func _register(action: String, keys: Array) -> void:
 func _build_environment() -> void:
 	var env := Environment.new()
 	_put(env, "background_mode", Environment.BG_SKY)
-	# Physical (scattering) sky: sun disc, Rayleigh/Mie tinting and a
-	# warm horizon that matches the water shader's reflection colour.
+	# Sky material: PhysicalSkyMaterial scatters nicely on desktop
+	# (Forward+), but the web export runs on the Compatibility renderer,
+	# where it falls back to a flat grey — so web uses the procedural
+	# gradient sky, which Compatibility renders correctly.
 	var sky := Sky.new()
-	var sm := PhysicalSkyMaterial.new()
-	_put(sm, "sky_top_color", Color("2f6fbd"))
-	_put(sm, "sky_horizon_color", Color("bcd8e6"))
-	_put(sm, "sky_curve", 0.08)
-	_put(sm, "sky_energy_multiplier", 1.0)
-	_put(sm, "ground_bottom_color", Color("3a5a40"))
-	_put(sm, "ground_horizon_color", Color("8fb0a0"))
-	_put(sm, "ground_curve", 0.08)
-	_put(sm, "ground_energy_multiplier", 1.0)
-	_put(sm, "sun_angle_max", 40.0)
-	_put(sm, "sun_disk_size", 12.0)
-	sky.sky_material = sm
+	if Quality.is_web():
+		var psm := ProceduralSkyMaterial.new()
+		_put(psm, "sky_top_color", Color("2f6fbd"))
+		_put(psm, "sky_horizon_color", Color("bcd8e6"))
+		_put(psm, "sky_curve", 0.08)
+		_put(psm, "sky_energy_multiplier", 1.0)
+		_put(psm, "ground_bottom_color", Color("3a5a40"))
+		_put(psm, "ground_horizon_color", Color("8fb0a0"))
+		_put(psm, "ground_curve", 0.08)
+		_put(psm, "sun_angle_max", 40.0)
+		sky.sky_material = psm
+	else:
+		var sm := PhysicalSkyMaterial.new()
+		_put(sm, "rayleigh_coefficient", 2.0)
+		_put(sm, "turbidity", 3.0)
+		_put(sm, "sun_disk_scale", 0.15)
+		sky.sky_material = sm
 	env.sky = sky
-	# Sky-lit ambient + reflections instead of a flat colour fill.
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	_put(env, "ambient_light_energy", 0.9)
+	# Fixed-colour ambient: AMBIENT_SOURCE_SKY washes the whole scene
+	# out in the Compatibility (web) renderer, whose sky radiance is
+	# uncontrolled — banks rendered near-white. Colour ambient is stable
+	# on both renderers; reflections still come from the sky.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_put(env, "ambient_light_color", Color("bcd2ee"))
+	_put(env, "ambient_light_energy", 0.35)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	_put(env, "reflected_light_energy", 1.0)
+	_put(env, "reflected_light_energy", 0.4)
 	# Photographic tone mapping + a touch of saturation/contrast.
 	_put(env, "tonemap_mode", Environment.TONE_MAPPER_ACES)
-	_put(env, "tonemap_exposure", 1.05)
+	_put(env, "tonemap_exposure", 0.85)
 	_put(env, "tonemap_white", 4.0)
 	_put(env, "adjustment_enabled", true)
 	_put(env, "adjustment_brightness", 1.0)
@@ -396,11 +407,14 @@ func _build_environment() -> void:
 	_put(env, "fog_mode", Environment.FOG_MODE_EXPONENTIAL)
 	_put(env, "fog_light_color", Color("bcd8e6"))
 	_put(env, "fog_light_energy", 1.0)
-	_put(env, "fog_density", 0.0012)
-	_put(env, "fog_sun_scatter", 0.4)
+	# Keep fog light: at 0.0012 the whole 950 m stream window was
+	# ~70% fog colour, and fog_sky_affect=1 washed out the sky itself.
+	_put(env, "fog_density", 0.00045)
+	_put(env, "fog_sun_scatter", 0.3)
+	_put(env, "fog_sky_affect", 0.25)
 	_put(env, "fog_height", 0.0)
-	_put(env, "fog_height_density", 0.001)
-	_put(env, "fog_aerial_perspective", 0.15)
+	_put(env, "fog_height_density", 0.0002)
+	_put(env, "fog_aerial_perspective", 0.1)
 	_put(env, "fog_depth_begin", 250.0)
 	_put(env, "fog_depth_end", 1300.0)
 	# Global illumination: SDFGI gives banks sky bounce and contact
@@ -431,7 +445,7 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-54.0, 30.0, -10.0)
 	sun.light_color = Color("fff1d6")
-	sun.light_energy = 3.0
+	sun.light_energy = 1.2
 	sun.shadow_enabled = true
 	_put(sun, "directional_shadow_mode", DirectionalLight3D.SHADOW_ORTHOGONAL)
 	_put(sun, "directional_shadow_max_distance", Quality.shadow_distance())
