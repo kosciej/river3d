@@ -53,8 +53,6 @@ func _generate() -> void:
 			_emit_tri(st, p00, p11, p01, _face_color((xa + xb) * 0.5, zb_world, (h00 + h11 + h01) / 3.0, ci * 2 + r + 1))
 
 	# -- baked props (trees & boulders) --------------------------------------
-	var prop_rng := RandomNumberGenerator.new()
-	prop_rng.seed = _cell_seed(0, 0, chunk_index)
 	var planted := 0
 	var stride := 2
 	for r in range(1, ROWS - 1, stride):

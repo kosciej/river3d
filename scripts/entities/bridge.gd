@@ -39,8 +39,4 @@ func shape_offset() -> Vector3:
 	return Vector3(0.0, 5.5, 0.0)
 
 
-func passage_x() -> float:
-	return NAN
-
-
 var _span := 40.0

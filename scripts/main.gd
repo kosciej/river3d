@@ -281,8 +281,7 @@ func _compute_auto(delta: float) -> Dictionary:
 	# 2) blockers override everything: shoot bridges
 	var bl := director.nearest_blocker_ahead(z, 280.0)
 	if bl != null and not bl.dead:
-		if z - bl.global_position.z < 360.0:
-			fire = true
+		fire = true
 
 	# 3) islands & banks: whenever ANY probe sees a mound — from just behind
 	#    the nose to ~125 m ahead — commit to ONE side channel and hold it

@@ -142,11 +142,6 @@ func _death_sfx() -> String:
 	return "boom_small"
 
 
-## Suggested safe lateral position to fly through (NAN = must be destroyed first).
-func passage_x() -> float:
-	return NAN
-
-
 # -- mesh helpers -------------------------------------------------------------
 
 static func _mat(color: Color, unshaded := false) -> StandardMaterial3D:
