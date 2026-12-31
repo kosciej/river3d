@@ -18,6 +18,7 @@ var _next_z_far := 0.0     # Z of the next chunk to build (counts down)
 var _chunk_counter := 0
 var _water_mi: MeshInstance3D
 var _water_mat: ShaderMaterial
+var _cloud_mi: MeshInstance3D
 var _hw_img: Image
 var _hw_tex: ImageTexture
 var _hw_last_zmin := 1.0e18  # zmin of the last width refresh (sentinel: force first)
@@ -39,6 +40,15 @@ func _ready() -> void:
 	_water_mi.material_override = _water_mat
 	add_child(_water_mi)
 	_water_mi.global_position = Vector3.ZERO
+	# High cloud sheet, kept above the valley and centred on the player.
+	_cloud_mi = MeshInstance3D.new()
+	var cm := PlaneMesh.new()
+	cm.size = Vector2(3200.0, 3200.0)
+	_cloud_mi.mesh = cm
+	var cloud_mat := ShaderMaterial.new()
+	cloud_mat.shader = load("res://scripts/clouds.gdshader")
+	_cloud_mi.material_override = cloud_mat
+	add_child(_cloud_mi)
 
 
 ## Call every frame with the player position.
@@ -60,6 +70,8 @@ func update(player_pos: Vector3) -> void:
 			ch.queue_free()
 			_chunks.erase(idx)
 	_water_mi.global_position = Vector3(player_pos.x, 0.0, player_pos.z)
+	if _cloud_mi != null:
+		_cloud_mi.global_position = Vector3(player_pos.x, 175.0, player_pos.z)
 	_refresh_widths(player_pos.z)
 
 

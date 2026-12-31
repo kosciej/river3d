@@ -403,6 +403,26 @@ func _build_environment() -> void:
 	_put(env, "fog_aerial_perspective", 0.15)
 	_put(env, "fog_depth_begin", 250.0)
 	_put(env, "fog_depth_end", 1300.0)
+	# Global illumination: SDFGI gives banks sky bounce and contact
+	# darkening; SSIL adds soft self-shadowing on hulls. The web export
+	# keeps the cheaper SSAO path (Stage 5 quality ladder).
+	if not OS.has_feature("web"):
+		_put(env, "sdfgi_enabled", true)
+		_put(env, "sdfgi_use_occlusion", true)
+		_put(env, "sdfgi_read_sky_light", true)
+		_put(env, "sdfgi_cascades", 2)
+		_put(env, "sdfgi_max_distance", 260.0)
+		_put(env, "sdfgi_energy", 1.0)
+		_put(env, "ssil_enabled", true)
+		_put(env, "ssil_radius", 2.5)
+		_put(env, "ssil_intensity", 0.6)
+		_put(env, "volumetric_fog_enabled", true)
+		_put(env, "volumetric_fog_density", 0.004)
+		_put(env, "volumetric_fog_albedo", Color("bcd8e6"))
+		_put(env, "volumetric_fog_emission_energy", 0.1)
+		_put(env, "volumetric_fog_sky_affect", 0.5)
+		_put(env, "volumetric_fog_gi_inject", false)
+		_put(env, "volumetric_fog_anisotropy", 0.3)
 
 	var we := WorldEnvironment.new()
 	we.environment = env
