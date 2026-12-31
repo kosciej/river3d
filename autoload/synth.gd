@@ -57,6 +57,20 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	# Stop and detach every one-shot pool player: a live playback holds the
+	# AudioStreamPlaybackWAV (and its AudioStreamWAV) alive at shutdown.
+	# Note: as with the engine below, this only releases the player-side
+	# reference; whether AudioServer reclaims the playback needs a
+	# main-loop iteration after stop(), which _exit_tree cannot provide.
+	for pool: Array in _pools.values():
+		for p in pool:
+			if p != null and is_instance_valid(p):
+				p.stop()
+				p.stream = null
+	# Drop the pool bookkeeping too, in case it is the last holder of a
+	# reference (the player nodes themselves are freed right after).
+	_pools.clear()
+	_pool_idx.clear()
 	# release the generator playback so shutdown doesn't report leaked objects
 	if _engine_player != null and is_instance_valid(_engine_player):
 		_engine_player.stop()
