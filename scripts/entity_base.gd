@@ -144,11 +144,40 @@ func _death_sfx() -> String:
 
 # -- mesh helpers -------------------------------------------------------------
 
+static var _panel_normal_tex: ImageTexture
+
+# Procedural panel-line normal map (64x64, tiled): shallow grooves on a
+# 16 px grid, so painted-metal hulls catch light with panel breaks
+# instead of reading as featureless boxes. Generated once at boot.
+static func _panel_normal_texture() -> ImageTexture:
+	if _panel_normal_tex != null:
+		return _panel_normal_tex
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			# Base normal = up; grooves darken one channel and tilt the
+			# others, giving a shallow bevel along panel seams.
+			var gx := 0.0
+			var gy := 0.0
+			if x % 16 == 0:
+				gx = 0.35
+			if y % 16 == 0:
+				gy = 0.35
+			var nz := sqrt(maxf(1.0 - gx * gx - gy * gy, 0.0))
+			img.set_pixel(x, y, Color(0.5 + gx * 0.5, 0.5 + gy * 0.5, nz, 1.0))
+	_panel_normal_tex = ImageTexture.create_from_image(img)
+	return _panel_normal_tex
+
+
 static func _mat(color: Color, unshaded := false, metallic := 0.0, roughness := 0.9) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	m.roughness = roughness
 	m.metallic = metallic
+	if metallic > 0.1 and not unshaded:
+		m.normal_texture = _panel_normal_texture()
+		m.normal_scale = 0.35
+		m.uv1_scale = Vector3(2.0, 2.0, 2.0)
 	if unshaded and "shading_mode" in m:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m

@@ -14,7 +14,7 @@ var z_far := 0.0                    # most-negative Z of this chunk
 var chunk_index := 0
 
 static var _cols := PackedFloat32Array()
-static var _terrain_mat: StandardMaterial3D
+static var _terrain_mat: ShaderMaterial
 
 
 static func build(chunk_index_: int, z_far_: float) -> TerrainChunk:
@@ -75,13 +75,12 @@ func _generate() -> void:
 				var th := rand_from(pr, 4.5, 8.0)
 				var tr := rand_from(pr, 1.3, 2.3)
 				var tcol := Tune.COL_TREE.lerp(Tune.COL_TREE_LIGHT, pr.randf())
-				_add_cone(st, Vector3(x, h - 0.3, zw - z_far), tr, th, 7, tcol)
-				if pr.randf() < 0.3:
-					_add_cone(st, Vector3(x, h + th * 0.45, zw - z_far), tr * 0.62, th * 0.6, 7, tcol.lightened(0.08))
+				_add_tree(st, Vector3(x, h, zw - z_far), tr, th, tcol, pr)
 			elif h > 9.0 and pr.randf() < 0.3:
 				planted += 1
-				_add_cone(st, Vector3(x, h - 0.2, zw - z_far), rand_from(pr, 1.4, 2.8),
-						rand_from(pr, 0.9, 1.8), 6, Tune.COL_ROCK.darkened(0.1))
+				_add_blob(st, Vector3(x, h + 0.4, zw - z_far),
+						Vector3(rand_from(pr, 1.4, 2.8), rand_from(pr, 0.9, 1.8), rand_from(pr, 1.4, 2.8)),
+						Tune.COL_ROCK.darkened(0.1))
 
 	var mesh := st.commit()
 	var mi := MeshInstance3D.new()
@@ -138,6 +137,64 @@ func _add_cone(st: SurfaceTool, center: Vector3, radius: float, height: float,
 		prev = cur
 
 
+# A tree: short trunk + 3 clustered foliage blobs (flat-shaded low-poly
+# spheres) instead of one cone — silhouettes break up at chase-cam range.
+func _add_tree(st: SurfaceTool, base: Vector3, radius: float, height: float,
+		col: Color, pr: RandomNumberGenerator) -> void:
+	_add_cone(st, base + Vector3(0.0, -0.1, 0.0), 0.28, height * 0.4, 5,
+			Color("5a4632"))
+	var blobs := 3
+	for i in blobs:
+		var off := Vector3.ZERO
+		if i > 0:
+			off = Vector3(rand_from(pr, -0.6, 0.6) * radius, rand_from(pr, 0.1, 0.4) * height,
+					rand_from(pr, -0.6, 0.6) * radius)
+		var lift := height * (0.55 + 0.15 * float(i))
+		var r := radius * (1.15 if i == 0 else 0.8)
+		_add_blob(st, base + Vector3(0.0, lift, 0.0) + off,
+				Vector3(r, r * 1.15, r), col.lerp(Tune.COL_TREE_LIGHT, pr.randf() * 0.5))
+
+
+# Low-poly sphere (rings of flat triangles) scaled per-axis. Used for
+# foliage canopies and boulders; normals are per-face, matching the
+# terrain mesh's flat shading.
+func _add_blob(st: SurfaceTool, center: Vector3, radii: Vector3, col: Color) -> void:
+	var rings := 3
+	var segs := 8
+	for ring in range(rings):
+		var t0 := float(ring) / float(rings)
+		var t1 := float(ring + 1) / float(rings)
+		var y0 := -1.0 + 2.0 * t0
+		var y1 := -1.0 + 2.0 * t1
+		var r0 := sqrt(maxf(1.0 - y0 * y0, 0.0))
+		var r1 := sqrt(maxf(1.0 - y1 * y1, 0.0))
+		for s in range(segs):
+			var a0 := TAU * float(s) / float(segs)
+			var a1 := TAU * float(s + 1) / float(segs)
+			var p00 := center + Vector3(cos(a0) * r0 * radii.x, y0 * radii.y, sin(a0) * r0 * radii.z)
+			var p10 := center + Vector3(cos(a1) * r0 * radii.x, y0 * radii.y, sin(a1) * r0 * radii.z)
+			var p01 := center + Vector3(cos(a0) * r1 * radii.x, y1 * radii.y, sin(a0) * r1 * radii.z)
+			var p11 := center + Vector3(cos(a1) * r1 * radii.x, y1 * radii.y, sin(a1) * r1 * radii.z)
+			# Orient each quad outward: normal must point away from centre.
+			var mid := (p00 + p10 + p01 + p11) * 0.25
+			var n := (p10 - p00).cross(p01 - p00)
+			if n.dot(mid - center) < 0.0:
+				var tmp := p10
+				p10 = p00
+				p00 = tmp
+				var tmp2 := p11
+				p11 = p01
+				p01 = tmp2
+				n = -n
+			var nn := n.normalized() if n.length_squared() > 0.0 else Vector3.UP
+			_push_v(st, p00, nn, col)
+			_push_v(st, p11, nn, col)
+			_push_v(st, p01, nn, col)
+			_push_v(st, p00, nn, col)
+			_push_v(st, p10, nn, col)
+			_push_v(st, p11, nn, col)
+
+
 func _face_color(x: float, z: float, h: float, salt: int) -> Color:
 	var tdist := absf(x - RiverShape.center_x(z)) - RiverShape.half_width(z)
 	var col: Color
@@ -179,14 +236,10 @@ static func _columns() -> PackedFloat32Array:
 	return _cols
 
 
-static func _material() -> StandardMaterial3D:
+static func _material() -> ShaderMaterial:
 	if _terrain_mat == null:
-		_terrain_mat = StandardMaterial3D.new()
-		_terrain_mat.vertex_color_use_as_albedo = true
-		_terrain_mat.roughness = 0.95
-		_terrain_mat.metallic = 0.0
-		_terrain_mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-		_terrain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_terrain_mat = ShaderMaterial.new()
+		_terrain_mat.shader = load("res://scripts/terrain.gdshader")
 	return _terrain_mat
 
 
