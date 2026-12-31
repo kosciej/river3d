@@ -10,6 +10,7 @@ extends RefCounted
 
 static var _debris_mat_cache := {}
 static var _live: Array[_Debris] = []
+static var _unit_box: BoxMesh
 
 
 static func explosion(parent: Node, pos: Vector3, scale: float, hot := true) -> void:
@@ -37,17 +38,18 @@ static func spawn_debris(parent: Node, pos: Vector3, count: int, speed: float,
 	if size <= 0.05 or count <= 0:
 		return
 	var mat := _mat(color)
+	var base_size := maxf(size, 0.12)
 	for i in count:
 		var m := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3.ONE * maxf(size, 0.12)
-		m.mesh = bm
+		m.mesh = _unit_box_mesh()
+		m.scale = Vector3.ONE * base_size
 		m.material_override = mat
 		parent.add_child(m)
 		m.global_position = pos + Vector3(
 				randf_range(-0.5, 0.5), randf_range(0.0, 0.6), randf_range(-0.5, 0.5)) * size
 		var d := _Debris.new()
 		d.node = m
+		d.base_size = base_size
 		d.vel = Vector3(randf_range(-1.0, 1.0), randf_range(0.35, 1.4), randf_range(-1.0, 1.0)) \
 				.normalized() * speed * randf_range(0.5, 1.1)
 		d.spin = Vector3(randf_range(-6.0, 6.0), randf_range(-6.0, 6.0), randf_range(-6.0, 6.0))
@@ -84,7 +86,7 @@ static func tick(delta: float) -> void:
 		d.node.global_position += d.vel * delta
 		d.node.rotation += d.spin * delta
 		var k := clampf(1.0 - d.age / d.life, 0.05, 1.0)
-		d.node.scale = Vector3.ONE * k
+		d.node.scale = Vector3.ONE * (k * d.base_size)
 
 
 static func clear_all() -> void:
@@ -92,6 +94,13 @@ static func clear_all() -> void:
 		if d.node != null and is_instance_valid(d.node):
 			d.node.queue_free()
 	_live.clear()
+
+
+static func _unit_box_mesh() -> BoxMesh:
+	if _unit_box == null:
+		_unit_box = BoxMesh.new()
+		_unit_box.size = Vector3.ONE
+	return _unit_box
 
 
 static func _mat(color: Color) -> StandardMaterial3D:
@@ -107,6 +116,7 @@ static func _mat(color: Color) -> StandardMaterial3D:
 
 class _Debris:
 	var node: MeshInstance3D
+	var base_size := 1.0
 	var vel := Vector3.ZERO
 	var spin := Vector3.ZERO
 	var life := 1.0

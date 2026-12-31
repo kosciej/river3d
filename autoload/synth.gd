@@ -35,7 +35,6 @@ func _ready() -> void:
 	_bake_pool("refuel", _gen_refuel(), 2)
 	_bake_pool("zone", _gen_zone(), 2)
 	_bake_pool("crash", _gen_crash(), 2)
-	_bake_pool("splash", _gen_splash(), 2)
 	_bake_pool("click", _gen_click(), 2)
 
 	_engine_stream = AudioStreamGenerator.new()
@@ -243,19 +242,6 @@ func _gen_crash() -> PackedFloat32Array:
 		ph = fmod(ph + lerpf(300.0, 55.0, t) / float(RATE), 1.0)
 		var glide := (ph * 2.0 - 1.0) * 0.35 * (1.0 - t)
 		out[i] = (lp * 2.6 * (1.0 - t) + glide) * 0.85
-	return out
-
-
-func _gen_splash() -> PackedFloat32Array:
-	var n := _n(0.35)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var lp := 0.0
-	for i in n:
-		var t := float(i) / float(n)
-		var x := randf() * 2.0 - 1.0
-		lp += (x - lp) * 0.35
-		out[i] = lp * (1.0 - t) * (1.0 - t) * 1.4
 	return out
 
 
