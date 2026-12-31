@@ -10,6 +10,8 @@ extends Node3D
 
 const HW_TEX_N := 256          # width samples across the streamed window
 const HW_ZSPAN := 2560.0       # metres covered by the texture (±1280 around jet)
+const HW_REFRESH_DZ := 10.0    # refresh the width texture after this much Z travel
+const HW_REFRESH_INTERVAL_MS := 100  # ... or at most this often (10 Hz)
 
 var _chunks := {}          # chunk_index -> TerrainChunk
 var _next_z_far := 0.0     # Z of the next chunk to build (counts down)
@@ -18,6 +20,8 @@ var _water_mi: MeshInstance3D
 var _water_mat: ShaderMaterial
 var _hw_img: Image
 var _hw_tex: ImageTexture
+var _hw_last_zmin := 1.0e18  # zmin of the last width refresh (sentinel: force first)
+var _hw_last_msec := -1000000
 
 
 func _ready() -> void:
@@ -37,9 +41,12 @@ func _ready() -> void:
 	_water_mi.global_position = Vector3.ZERO
 
 
-## Call every physics frame with the player position.
+## Call every frame with the player position.
+## Builds at most one new chunk per call: VIEW_DIST (950 m) is ~6 chunks
+## ahead, so the remaining chunks are filled in over subsequent frames long
+## before the player reaches them (chunk 160 m, speed <= 95 m/s).
 func update(player_pos: Vector3) -> void:
-	while _next_z_far > player_pos.z - Tune.VIEW_DIST:
+	if _next_z_far > player_pos.z - Tune.VIEW_DIST:
 		_next_z_far -= Tune.CHUNK_LEN
 		var idx := _chunk_counter
 		_chunk_counter += 1
@@ -57,8 +64,17 @@ func update(player_pos: Vector3) -> void:
 
 
 ## Sample the analytic river into the width lookup texture for the shader.
+## Throttled: only rebuilds the 256-sample texture when the window has moved
+## at least HW_REFRESH_DZ since the last refresh, or HW_REFRESH_INTERVAL_MS
+## has elapsed — whichever comes first. Skipped frames leave the previous
+## texture/parameter values untouched.
 func _refresh_widths(pz: float) -> void:
 	var zmin := pz - HW_ZSPAN * 0.5
+	var now := Time.get_ticks_msec()
+	if absf(zmin - _hw_last_zmin) < HW_REFRESH_DZ and now - _hw_last_msec < HW_REFRESH_INTERVAL_MS:
+		return
+	_hw_last_zmin = zmin
+	_hw_last_msec = now
 	var step := HW_ZSPAN / float(HW_TEX_N - 1)
 	for i in HW_TEX_N:
 		var v := RiverShape.half_width(zmin + float(i) * step)
@@ -74,7 +90,9 @@ func rebuild_around(pos: Vector3) -> void:
 	_chunks.clear()
 	_chunk_counter = 0
 	_next_z_far = pos.z + Tune.CHUNK_LEN * 2.0
-	update(pos)
+	_hw_last_zmin = 1.0e18  # force a width refresh for the new window
+	_hw_last_msec = -1000000
+	update(pos)  # builds only the first chunk; update() fills in the rest
 
 
 func set_run_offset(off: float) -> void:
