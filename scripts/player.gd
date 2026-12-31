@@ -365,9 +365,29 @@ func _build_model() -> void:
 	add_child(model)
 	var body_col := Color("7d8a99")
 	var dark_col := Color("4a5560")
-	_box(model, Vector3(0.95, 0.7, 4.8), Vector3(0.0, 0.0, 0.0), body_col, 0.55, 0.4)
-	_box(model, Vector3(0.55, 0.45, 1.4), Vector3(0.0, 0.05, -2.8), body_col.darkened(0.1), 0.55, 0.4)
-	_box(model, Vector3(0.6, 0.35, 1.3), Vector3(0.0, 0.42, -0.9), Color("9fd7e8"), 0.2, 0.1)  # canopy glass
+	# Rounded fuselage (ArrayMesh profile) instead of a box hull.
+	var fus := MeshInstance3D.new()
+	fus.mesh = EntityBase._fuselage_mesh()
+	var fus_mat := StandardMaterial3D.new()
+	fus_mat.albedo_color = body_col
+	fus_mat.metallic = 0.55
+	fus_mat.roughness = 0.4
+	fus_mat.normal_texture = EntityBase._panel_normal_texture()
+	fus_mat.normal_scale = 0.35
+	fus_mat.uv1_scale = Vector3(2.0, 2.0, 2.0)
+	fus.material_override = fus_mat
+	fus.rotation_degrees.x = -90.0
+	fus.scale = Vector3(1.3, 0.95, 1.0)
+	model.add_child(fus)
+	# canopy — transparent glass
+	var canopy := _box(model, Vector3(0.6, 0.35, 1.3), Vector3(0.0, 0.42, -0.9), Color("9fd7e8"), 0.2, 0.1)
+	var gm := canopy.material_override as StandardMaterial3D
+	if gm != null:
+		gm.albedo_color.a = 0.55
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.roughness = 0.05
+		gm.metallic = 0.1
+		gm.specular = 1.0
 	# swept wings
 	for s in [-1.0, 1.0]:
 		var wing := _box(model, Vector3(3.4, 0.14, 1.5), Vector3(s * 2.1, -0.05, 0.7), dark_col, 0.65, 0.35)
@@ -382,6 +402,7 @@ func _build_model() -> void:
 		var eng := _box(model, Vector3(0.42, 0.42, 0.5), Vector3(s * 0.55, -0.05, 2.45), Color(1.0, 0.55, 0.15))
 		if "shading_mode" in eng.material_override:
 			eng.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_build_contrail()
 
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color,
@@ -400,7 +421,50 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color,
 	return mi
 
 
+var _contrail: GPUParticles3D
+
+## Faint exhaust contrail trailing from the tail while the engine runs.
+func _build_contrail() -> void:
+	_contrail = GPUParticles3D.new()
+	_contrail.position = Vector3(0.0, 0.0, 2.6)
+	_contrail.amount = 24
+	_contrail.lifetime = 0.9
+	_contrail.local_coords = false
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.0, 0.0, 1.0)
+	pm.spread = 14.0
+	pm.initial_velocity_min = 5.0
+	pm.initial_velocity_max = 8.0
+	pm.gravity = Vector3.ZERO
+	pm.damping_min = 1.0
+	pm.damping_max = 2.0
+	pm.scale_min = 0.25
+	pm.scale_max = 0.5
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.9, 0.9, 0.95, 0.35))
+	grad.set_color(1, Color(0.9, 0.9, 0.95, 0.0))
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = grad
+	pm.color_ramp = ramp
+	_contrail.process_material = pm
+	var sm := SphereMesh.new()
+	sm.radius = 0.35
+	sm.height = 0.7
+	sm.radial_segments = 8
+	sm.rings = 4
+	var pmat := StandardMaterial3D.new()
+	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pmat.albedo_color = Color(1, 1, 1, 0.5)
+	sm.material = pmat
+	_contrail.draw_pass_1 = sm
+	_contrail.emitting = false
+	model.add_child(_contrail)
+
+
 func _update_visuals(delta: float) -> void:
+	if _contrail != null:
+		_contrail.emitting = alive and engine_on
 	if model == null:
 		return
 	var roll_target := -clampf(_vx / Tune.STRAFE_MAX, -1.0, 1.0) * 0.5

@@ -31,7 +31,7 @@ func _build_visual() -> void:
 	m.material_override = _mat(body_col, false, 0.5, 0.45)
 	add_child(m)
 	# cockpit glass — glossy, so the sun catches it
-	_box(self, Vector3(1.2, 0.9, 1.1), Vector3(0.0, 0.2, -1.6), Color("9fd7e8"), 0.2, 0.12)
+	_make_glass(_box(self, Vector3(1.2, 0.9, 1.1), Vector3(0.0, 0.2, -1.6), Color("9fd7e8"), 0.2, 0.12))
 	_box(self, Vector3(0.6, 0.6, 5.0), Vector3(0.0, 0.4, 3.6), body_col.darkened(0.25), 0.5, 0.45)
 	_box(self, Vector3(0.25, 1.7, 1.1), Vector3(0.0, 1.1, 5.9), body_col.darkened(0.25), 0.5, 0.45)
 	_rotor = Node3D.new()

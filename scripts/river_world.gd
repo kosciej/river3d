@@ -19,6 +19,7 @@ var _chunk_counter := 0
 var _water_mi: MeshInstance3D
 var _water_mat: ShaderMaterial
 var _cloud_mi: MeshInstance3D
+var _ring_root: Node3D
 var _hw_img: Image
 var _hw_tex: ImageTexture
 var _hw_last_zmin := 1.0e18  # zmin of the last width refresh (sentinel: force first)
@@ -49,6 +50,27 @@ func _ready() -> void:
 	cloud_mat.shader = load("res://scripts/clouds.gdshader")
 	_cloud_mi.material_override = cloud_mat
 	add_child(_cloud_mi)
+	# Distant mountain ring: 16 fogged silhouettes on a 1050 m circle that
+	# follows the player, so the valley never ends in empty sky.
+	_ring_root = Node3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 130.0
+	cone.height = 190.0
+	cone.radial_segments = 7
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.albedo_color = Color("5f6a6e")
+	ring_mat.roughness = 1.0
+	for i in 16:
+		var mi := MeshInstance3D.new()
+		mi.mesh = cone
+		mi.material_override = ring_mat
+		var ang := TAU * float(i) / 16.0
+		mi.position = Vector3(cos(ang) * 1050.0, 55.0, sin(ang) * 1050.0)
+		var s := 0.7 + 0.6 * float((i * 7) % 5) / 4.0
+		mi.scale = Vector3(s, 1.0 + 0.4 * float((i * 3) % 4) / 3.0, s)
+		_ring_root.add_child(mi)
+	add_child(_ring_root)
 
 
 ## Call every frame with the player position.
@@ -72,6 +94,8 @@ func update(player_pos: Vector3) -> void:
 	_water_mi.global_position = Vector3(player_pos.x, 0.0, player_pos.z)
 	if _cloud_mi != null:
 		_cloud_mi.global_position = Vector3(player_pos.x, 175.0, player_pos.z)
+	if _ring_root != null:
+		_ring_root.global_position = Vector3(player_pos.x, 0.0, player_pos.z)
 	_refresh_widths(player_pos.z)
 
 

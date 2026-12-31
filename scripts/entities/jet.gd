@@ -24,11 +24,11 @@ func _configure() -> void:
 func _build_visual() -> void:
 	var body := Color("4a505a")
 	var dark := Color("343a44")
-	# fuselage + nose
-	_box(self, Vector3(0.75, 0.65, 5.2), Vector3.ZERO, body, 0.6, 0.38)
-	_box(self, Vector3(0.5, 0.45, 1.3), Vector3(0.0, 0.03, -3.0), body.darkened(0.12), 0.6, 0.38)
-	# canopy — glossy glass
-	_box(self, Vector3(0.52, 0.34, 1.1), Vector3(0.0, 0.36, -1.3), Color("9fd7e8"), 0.2, 0.1)
+	# rounded fuselage (lathe) instead of a box hull
+	_lathe(self, Vector3.ZERO, body, 0.6, 0.38)
+	# canopy — transparent glass
+	var canopy := _box(self, Vector3(0.52, 0.34, 1.1), Vector3(0.0, 0.36, -1.3), Color("9fd7e8"), 0.2, 0.1)
+	_make_glass(canopy)
 	# swept wings
 	var wl := _box(self, Vector3(3.4, 0.13, 1.35), Vector3(-1.9, -0.06, 0.5), dark, 0.65, 0.35)
 	wl.rotation.y = 0.55

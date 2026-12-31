@@ -183,6 +183,65 @@ static func _mat(color: Color, unshaded := false, metallic := 0.0, roughness := 
 	return m
 
 
+## Fuselage: a rounded nose-to-tail body generated as an ArrayMesh from a
+## radius profile (no LatheMesh in this build), axis rotated to -Z.
+static func _fuselage_mesh() -> ArrayMesh:
+	var profile := [Vector2(0.02, 0.0), Vector2(0.42, 0.8), Vector2(0.68, 1.6),
+			Vector2(0.72, 3.0), Vector2(0.55, 4.2), Vector2(0.34, 4.8)]
+	var sides := 14
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for pi in profile.size():
+		var r: float = profile[pi].x
+		var y: float = profile[pi].y
+		for s in sides:
+			var a := TAU * float(s) / float(sides)
+			verts.append(Vector3(cos(a) * r, y, sin(a) * r))
+			normals.append(Vector3(cos(a), 0.15, sin(a)).normalized())
+	for pi in profile.size() - 1:
+		for s in sides:
+			var a := pi * sides + s
+			var b := pi * sides + (s + 1) % sides
+			var c := (pi + 1) * sides + s
+			var d := (pi + 1) * sides + (s + 1) % sides
+			indices.append_array([a, c, b, b, c, d])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _lathe(parent: Node3D, pos: Vector3, color: Color,
+		metallic := 0.55, roughness := 0.4) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _fuselage_mesh()
+	mi.material_override = _mat(color, false, metallic, roughness)
+	mi.rotation_degrees.x = -90.0  # profile +Y -> nose at -Z
+	mi.scale = Vector3(1.3, 0.95, 1.0)
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+## Turn an existing canopy mesh into real glass: translucent, near-mirror
+## specular, no panel normal (glass is smooth).
+func _make_glass(mi: MeshInstance3D) -> void:
+	var m := mi.material_override as StandardMaterial3D
+	if m == null:
+		return
+	m.albedo_color.a = 0.55
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.05
+	m.metallic = 0.1
+	m.specular = 1.0
+	m.normal_texture = null
+
+
 func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color,
 		metallic := 0.0, roughness := 0.9) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
