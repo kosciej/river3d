@@ -35,6 +35,8 @@ var _cam_pos := Vector3.ZERO
 var _t := 0.0
 var _demo := false
 static var smoke_debug := false
+static var _shared_bullet_mesh: BoxMesh
+static var _shared_bullet_mat: StandardMaterial3D
 
 var model: Node3D
 var _area: Area3D
@@ -218,6 +220,23 @@ func _step_alive(delta: float, strafe: float, thr_in: float, fire: bool) -> void
 		_fire()
 
 
+static func _bullet_mesh() -> BoxMesh:
+	if _shared_bullet_mesh == null:
+		_shared_bullet_mesh = BoxMesh.new()
+		_shared_bullet_mesh.size = Vector3(0.22, 0.22, 2.6)
+	return _shared_bullet_mesh
+
+
+static func _bullet_mat() -> StandardMaterial3D:
+	if _shared_bullet_mat == null:
+		_shared_bullet_mat = StandardMaterial3D.new()
+		_shared_bullet_mat.albedo_color = Color(1.0, 0.78, 0.3)
+		_shared_bullet_mat.roughness = 1.0
+		if "shading_mode" in _shared_bullet_mat:
+			_shared_bullet_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return _shared_bullet_mat
+
+
 func _fire() -> void:
 	_fire_cd = Tune.FIRE_COOLDOWN
 	_muzzle_side = -_muzzle_side
@@ -235,15 +254,8 @@ func _fire() -> void:
 	cs.shape = sh
 	a.add_child(cs)
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.22, 0.22, 2.6)
-	mi.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.78, 0.3)
-	mat.roughness = 1.0
-	if "shading_mode" in mat:
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mi.material_override = mat
+	mi.mesh = _bullet_mesh()
+	mi.material_override = _bullet_mat()
 	a.add_child(mi)
 	if bullet_parent != null:
 		bullet_parent.add_child(a)
