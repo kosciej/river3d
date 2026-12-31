@@ -47,6 +47,10 @@ func _step(delta: float) -> void:
 	var hi := cx + hw - Tune.ENEMY_BANK_MARGIN
 	if _movers_run():
 		global_position.x += _dir * Tune.ENEMY_PATROL_SPEED * delta
+		_wake_t -= delta
+		if _wake_t <= 0.0:
+			_wake_t = 0.18
+			Fx.wake(get_parent(), global_position + Vector3(0.0, 0.0, 4.2), 1.0)
 	# islands: the patrol may not cross the mound — reverse before touching it
 	var ih := RiverShape.island_hw(z)
 	if ih > 0.0 and absf(global_position.x - cx) < ih + Tune.ENEMY_BANK_MARGIN:
@@ -65,3 +69,4 @@ func _step(delta: float) -> void:
 
 var _dir := 1.0
 var _base_x := NAN
+var _wake_t := 0.0

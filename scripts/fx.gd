@@ -11,6 +11,9 @@ extends RefCounted
 static var _debris_mat_cache := {}
 static var _live: Array[_Debris] = []
 static var _unit_box: BoxMesh
+static var _wake_mesh: PlaneMesh
+static var _wake_mat: StandardMaterial3D
+static var _wakes: Array = []  # dicts: {node, age, life, base}
 
 
 static func explosion(parent: Node, pos: Vector3, scale: float, hot := true) -> void:
@@ -57,6 +60,27 @@ static func spawn_debris(parent: Node, pos: Vector3, count: int, speed: float,
 		_live.append(d)
 
 
+## Expanding foam wake patch, laid flat on the waterline behind a mover.
+static func wake(parent: Node, pos: Vector3, scale: float = 1.0) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	if _wake_mesh == null:
+		_wake_mesh = PlaneMesh.new()
+		_wake_mesh.size = Vector2(7.0, 9.0)
+		_wake_mat = StandardMaterial3D.new()
+		_wake_mat.albedo_color = Color(0.85, 0.93, 0.94, 0.35)
+		_wake_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_wake_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_wake_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var m := MeshInstance3D.new()
+	m.mesh = _wake_mesh
+	m.material_override = _wake_mat
+	parent.add_child(m)
+	m.global_position = Vector3(pos.x, 0.12, pos.z)
+	m.scale = Vector3.ONE * (0.6 * scale)
+	_wakes.append({"node": m, "age": 0.0, "life": 1.4, "base": 0.6 * scale})
+
+
 static func flash(parent: Node, pos: Vector3, color: Color, duration: float) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
@@ -73,6 +97,7 @@ static func flash(parent: Node, pos: Vector3, color: Color, duration: float) -> 
 
 
 static func tick(delta: float) -> void:
+	_tick_wakes(delta)
 	for i in range(_live.size() - 1, -1, -1):
 		var d := _live[i]
 		if d.age >= d.life or d.node == null or not is_instance_valid(d.node) \
@@ -89,11 +114,30 @@ static func tick(delta: float) -> void:
 		d.node.scale = Vector3.ONE * (k * d.base_size)
 
 
+static func _tick_wakes(delta: float) -> void:
+	for i in range(_wakes.size() - 1, -1, -1):
+		var w: Dictionary = _wakes[i]
+		w["age"] = float(w["age"]) + delta
+		var m: MeshInstance3D = w["node"]
+		if float(w["age"]) >= float(w["life"]) or m == null or not is_instance_valid(m):
+			if m != null and is_instance_valid(m):
+				m.queue_free()
+			_wakes.remove_at(i)
+			continue
+		var k := float(w["age"]) / float(w["life"])
+		m.scale = Vector3.ONE * (float(w["base"]) * (1.0 + 1.6 * k))
+
+
 static func clear_all() -> void:
 	for d in _live:
 		if d.node != null and is_instance_valid(d.node):
 			d.node.queue_free()
 	_live.clear()
+	for w in _wakes:
+		var m: MeshInstance3D = w["node"]
+		if m != null and is_instance_valid(m):
+			m.queue_free()
+	_wakes.clear()
 
 
 static func _unit_box_mesh() -> BoxMesh:

@@ -1,10 +1,13 @@
 shader_type spatial;
+render_mode blend_mix, depth_prepass_alpha, cull_back;
 
 // Physically-plausible river water: the channel shape comes from the CPU
 // (River1982/RiverShape) via a 1-D half-width lookup texture, but the
 // surface itself is rendered with perturbed normals, Fresnel sky reflection
 // and a directional sun glint — the same specular path the rest of the
 // scene uses, so water and terrain light consistently.
+// Semi-transparent: alpha falls with depth (shallow banks show the bed
+// beneath), and depth_prepass_alpha keeps entities sorted correctly.
 // The river is mirrored-playfield centred: centre_x == 0.
 
 uniform sampler2D u_hw;      // R8: half_width / 64.0, one texel per slice
@@ -74,6 +77,13 @@ void fragment() {
 	// Depth: darker mid-channel, shallower / greener near the banks.
 	float depth_f = smoothstep(hw, hw - 16.0, band);
 	vec3 col = mix(deep_color.rgb, mid_color.rgb, depth_f * 0.75);
+	// Subsurface scatter: shallow water glows green-gold where sun
+	// light passes through to the bed.
+	float shore = 1.0 - smoothstep(0.0, 10.0, hw - band);
+	col = mix(col, vec3(0.25, 0.55, 0.42), shore * 0.35);
+	// Caustic-like sparkle in the shallows: fast, fine noise gated by shore.
+	float caustic = fbm(vec2(v_world.x * 1.4, v_world.z * 1.4 - TIME * 1.1));
+	col += vec3(0.35, 0.45, 0.4) * shore * smoothstep(0.72, 0.95, caustic) * 0.35;
 
 	// Drifting current streaks downstream.
 	float streak = smoothstep(0.82, 0.99,
@@ -109,4 +119,7 @@ void fragment() {
 	ROUGHNESS = 0.22;
 	SPECULAR = 0.65;
 	METALLIC = 0.0;
+	// Shallow water is nearly clear; deep water is opaque. This lets the
+	// terrain riverbed (rendered under the plane) show through the banks.
+	ALPHA = mix(0.42, 0.94, depth_f);
 }
