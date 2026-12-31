@@ -20,6 +20,18 @@ var _banner_title: Label
 var _banner_sub: Label
 var _banner_tween: Tween
 var _popups := 0
+# Last rendered values; update() only touches a control when its value
+# actually changed (or on the first call, when nothing is cached yet).
+var _hud_primed := false
+var _last_score := -1
+var _last_best := -1
+var _last_combo_visible := false
+var _last_combo_text := ""
+var _last_speed_text := ""
+var _last_muted := false
+var _last_lives := -1
+var _last_fuel_pct := -1.0
+var _last_fuel_text := ""
 
 const ACCENT := Color("ffb347")
 
@@ -127,24 +139,50 @@ func _ready() -> void:
 
 
 func update(_delta: float, player: PlayerCraft, game: Node) -> void:
-	_score_label.text = "SCORE  %d" % int(game.score)
-	_best_label.text = "BEST  %d" % int(game.best)
-	if game.combo > 1:
-		_combo_label.visible = true
-		_combo_label.text = "CHAIN  x%d" % int(game.combo)
-	else:
-		_combo_label.visible = false
-	_speed_label.text = "%d m/s   THRUST %d%%" % [
+	var force := not _hud_primed
+	_hud_primed = true
+	var score := int(game.score)
+	if force or score != _last_score:
+		_last_score = score
+		_score_label.text = "SCORE  %d" % score
+	var best := int(game.best)
+	if force or best != _last_best:
+		_last_best = best
+		_best_label.text = "BEST  %d" % best
+	var combo_visible: bool = game.combo > 1
+	if force or combo_visible != _last_combo_visible:
+		_last_combo_visible = combo_visible
+		_combo_label.visible = combo_visible
+	if combo_visible:
+		var combo_text := "CHAIN  x%d" % int(game.combo)
+		if force or combo_text != _last_combo_text:
+			_last_combo_text = combo_text
+			_combo_label.text = combo_text
+	var speed_text := "%d m/s   THRUST %d%%" % [
 			int(player.speed_now), int(round(player.throttle_norm() * 100.0))]
-	_mute_label.visible = bool(game.muted)
-	_lives.lives = int(game.lives)
-	_lives.queue_redraw()
+	if force or speed_text != _last_speed_text:
+		_last_speed_text = speed_text
+		_speed_label.text = speed_text
+	var muted := bool(game.muted)
+	if force or muted != _last_muted:
+		_last_muted = muted
+		_mute_label.visible = muted
+	var lives := int(game.lives)
+	if force or lives != _last_lives:
+		_last_lives = lives
+		_lives.lives = lives
+		_lives.queue_redraw()
 	var pct := clampf(player.fuel / Tune.FUEL_MAX, 0.0, 1.0)
-	_fuel_bar.pct = pct
-	_fuel_bar.queue_redraw()
-	_fuel_text.text = "FUEL  %d%%" % int(round(pct * 100.0))
+	if force or pct != _last_fuel_pct:
+		_last_fuel_pct = pct
+		_fuel_bar.pct = pct
+		_fuel_bar.queue_redraw()
+	var fuel_text := "FUEL  %d%%" % int(round(pct * 100.0))
 	if not player.engine_on and player.alive:
-		_fuel_text.text = "OUT OF FUEL — GLIDING!"
+		fuel_text = "OUT OF FUEL — GLIDING!"
+	if force or fuel_text != _last_fuel_text:
+		_last_fuel_text = fuel_text
+		_fuel_text.text = fuel_text
 
 
 func show_banner(title: String, sub := "", dur := 2.2) -> void:
