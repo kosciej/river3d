@@ -238,7 +238,6 @@ func _make_glass(mi: MeshInstance3D) -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.05
 	m.metallic = 0.1
-	m.specular = 1.0
 	m.normal_texture = null
 
 

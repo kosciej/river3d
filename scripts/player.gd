@@ -387,7 +387,6 @@ func _build_model() -> void:
 		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		gm.roughness = 0.05
 		gm.metallic = 0.1
-		gm.specular = 1.0
 	# swept wings
 	for s in [-1.0, 1.0]:
 		var wing := _box(model, Vector3(3.4, 0.14, 1.5), Vector3(s * 2.1, -0.05, 0.7), dark_col, 0.65, 0.35)
