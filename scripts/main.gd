@@ -405,8 +405,8 @@ func _build_environment() -> void:
 	_put(env, "fog_depth_end", 1300.0)
 	# Global illumination: SDFGI gives banks sky bounce and contact
 	# darkening; SSIL adds soft self-shadowing on hulls. The web export
-	# keeps the cheaper SSAO path (Stage 5 quality ladder).
-	if not OS.has_feature("web"):
+	# keeps the cheaper SSAO path (Quality ladder).
+	if Quality.use_gi():
 		_put(env, "sdfgi_enabled", true)
 		_put(env, "sdfgi_use_occlusion", true)
 		_put(env, "sdfgi_read_sky_light", true)
@@ -434,7 +434,7 @@ func _build_environment() -> void:
 	sun.light_energy = 3.0
 	sun.shadow_enabled = true
 	_put(sun, "directional_shadow_mode", DirectionalLight3D.SHADOW_ORTHOGONAL)
-	_put(sun, "directional_shadow_max_distance", 450.0)
+	_put(sun, "directional_shadow_max_distance", Quality.shadow_distance())
 	_put(sun, "directional_shadow_blend_splits", 2)
 	_put(sun, "shadow_bias", 0.05)
 	_put(sun, "shadow_normal_bias", 1.5)

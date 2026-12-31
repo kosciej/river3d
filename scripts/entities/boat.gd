@@ -49,7 +49,7 @@ func _step(delta: float) -> void:
 		global_position.x += _dir * Tune.ENEMY_PATROL_SPEED * delta
 		_wake_t -= delta
 		if _wake_t <= 0.0:
-			_wake_t = 0.18
+			_wake_t = Quality.wake_interval()
 			Fx.wake(get_parent(), global_position + Vector3(0.0, 0.0, 4.2), 1.0)
 	# islands: the patrol may not cross the mound — reverse before touching it
 	var ih := RiverShape.island_hw(z)

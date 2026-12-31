@@ -427,7 +427,7 @@ var _contrail: GPUParticles3D
 func _build_contrail() -> void:
 	_contrail = GPUParticles3D.new()
 	_contrail.position = Vector3(0.0, 0.0, 2.6)
-	_contrail.amount = 24
+	_contrail.amount = Quality.contrail_amount()
 	_contrail.lifetime = 0.9
 	_contrail.local_coords = false
 	var pm := ParticleProcessMaterial.new()
